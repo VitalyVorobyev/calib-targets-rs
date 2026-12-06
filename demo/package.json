@@ -16,9 +16,9 @@
   },
   "dependencies": {
     "@vitavision/calib-targets": "file:./pkg",
-    "@vitavision/forms": "^0.8.3",
-    "@vitavision/overlays": "^0.3.0",
-    "@vitavision/stage2d": "^0.14.0",
+    "@vitavision/forms": "^0.9.2",
+    "@vitavision/overlays": "^0.4.0",
+    "@vitavision/stage2d": "^0.17.0",
     "@vitavision/ui": "^0.14.0",
     "@vitavision/workbench": "^0.3.2",
     "react": "^19.3.0",
