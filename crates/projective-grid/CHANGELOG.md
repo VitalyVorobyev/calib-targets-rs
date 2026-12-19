@@ -7,6 +7,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-19
+
 ### Fixed
 
 - `GridDimensions` bound a `LatticeKind::Square` detection up to the
@@ -346,7 +348,9 @@ See [Road to 1.0](https://github.com/VitalyVorobyev/calib-targets-rs/blob/projec
 for the compact 0.11 → 0.12 request example, release process, readiness status,
 and remaining stabilization work.
 
-[Unreleased]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.14.6...HEAD
+[Unreleased]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.15.1...HEAD
+[0.15.1]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.15.0...projective-grid-v0.15.1
+[0.15.0]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.14.6...projective-grid-v0.15.0
 [0.14.6]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.14.5...projective-grid-v0.14.6
 [0.14.5]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.14.4...projective-grid-v0.14.5
 [0.14.4]: https://github.com/VitalyVorobyev/calib-targets-rs/compare/projective-grid-v0.14.3...projective-grid-v0.14.4
