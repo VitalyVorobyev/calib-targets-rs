@@ -167,9 +167,16 @@ pub(super) fn build_component_solution(
             )
         })
         .collect();
-    let mut grid = LabelledGrid::new(LatticeKind::Square, provisional_entries, dimensions);
+    // The provisional labelling's axis order is an artefact of the builder
+    // (which axis slot became `u`), not of the board, so the caller's
+    // dimensions are not attached before normalization: transposing them with
+    // that arbitrary frame made the bound depend on sub-pixel noise (#159).
+    // Instead the bound is checked on the normalized labelling, up to the
+    // square lattice's D4 symmetry, and reported in the returned axis order.
+    let mut grid = LabelledGrid::new(LatticeKind::Square, provisional_entries, None);
     grid.normalize();
-    if let (Some(dimensions), Some((min, max))) = (grid.dimensions(), grid.bbox()) {
+    let mut oriented_dimensions = None;
+    if let (Some(dimensions), Some((min, max))) = (dimensions, grid.bbox()) {
         debug_assert_eq!(min, Coord::new(0, 0));
         let Some(span_u) = usize::try_from(max.u)
             .ok()
@@ -183,9 +190,10 @@ pub(super) fn build_component_solution(
         else {
             return Ok(None);
         };
-        if span_u > dimensions.width || span_v > dimensions.height {
+        let Some(oriented) = dimensions.oriented_to_square_span(span_u, span_v) else {
             return Ok(None);
-        }
+        };
+        oriented_dimensions = Some(oriented);
     }
     let feature_index_by_source: std::collections::HashMap<usize, usize> = features
         .iter()
@@ -214,7 +222,9 @@ pub(super) fn build_component_solution(
     let entries_out = fit_result.entries;
     let fit = fit_result.fit;
     let over_threshold = fit_result.over_threshold;
-    let dimensions = grid.dimensions();
+    // The residual drop only removes entries and rebases (no transpose), so
+    // the surviving span still fits `oriented_dimensions` in the same order.
+    let dimensions = oriented_dimensions;
 
     let kept_source_indices: HashSet<usize> = kept
         .iter()

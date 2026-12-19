@@ -91,6 +91,10 @@ impl LabelledGrid {
     }
 
     /// Caller-supplied maximum feature-position dimensions, in the canonical frame.
+    ///
+    /// For a square-lattice detection these are oriented to the returned
+    /// labelling (`width` along `u`, `height` along `v`), which may be the
+    /// transpose of the caller's order; see [`GridDimensions`].
     pub fn dimensions(&self) -> Option<GridDimensions> {
         self.dimensions
     }
