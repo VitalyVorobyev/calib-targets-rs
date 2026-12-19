@@ -88,6 +88,15 @@ impl Coord {
 /// the number of black/white cells. A partially visible detection may span
 /// fewer positions, but a returned coordinate span never exceeds these
 /// bounds after canonical orientation is chosen.
+///
+/// For a [`LatticeKind::Square`] detection the bound is orientation-free: a
+/// square lattice's labelling is defined only up to its D4 symmetry, so a
+/// component is accepted when its labelled span fits `width × height` in
+/// either axis order. The returned
+/// [`LabelledGrid::dimensions`](crate::LabelledGrid::dimensions) are reported
+/// in the axis order of the returned labelling (`width` along `u`, `height`
+/// along `v`): the caller's order when the span fits it, otherwise the
+/// transposed order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct GridDimensions {
@@ -101,6 +110,26 @@ impl GridDimensions {
     /// Construct maximum feature-position dimensions.
     pub const fn new(width: usize, height: usize) -> Self {
         Self { width, height }
+    }
+
+    /// Orient these bounds to a square-lattice labelling whose coordinate
+    /// span is `span_u × span_v`, up to the lattice's D4 symmetry.
+    ///
+    /// Every D4 transform maps an axis-aligned bounding box to one with the
+    /// same or the transposed spans, so the labelling fits the board exactly
+    /// when the span fits `width × height` or `height × width`. Returns the
+    /// bounds in the labelling's axis order — `self` when the span fits it,
+    /// otherwise the transpose — or `None` when the span fits neither order.
+    pub(crate) fn oriented_to_square_span(self, span_u: usize, span_v: usize) -> Option<Self> {
+        let fits = |dims: Self| span_u <= dims.width && span_v <= dims.height;
+        let transposed = Self::new(self.height, self.width);
+        if fits(self) {
+            Some(self)
+        } else if fits(transposed) {
+            Some(transposed)
+        } else {
+            None
+        }
     }
 }
 
@@ -362,6 +391,28 @@ pub const D6_TRANSFORMS: [GridTransform; 12] = hex::D6_TRANSFORMS;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn square_dimensions_orient_up_to_d4() {
+        let dims = GridDimensions::new(7, 6);
+        // Caller order fits: kept as given.
+        assert_eq!(dims.oriented_to_square_span(7, 6), Some(dims));
+        assert_eq!(dims.oriented_to_square_span(5, 4), Some(dims));
+        assert_eq!(dims.oriented_to_square_span(7, 1), Some(dims));
+        // Only the transpose fits: reported transposed.
+        assert_eq!(
+            dims.oriented_to_square_span(6, 7),
+            Some(GridDimensions::new(6, 7))
+        );
+        assert_eq!(
+            dims.oriented_to_square_span(1, 7),
+            Some(GridDimensions::new(6, 7))
+        );
+        // Neither order fits.
+        assert_eq!(dims.oriented_to_square_span(8, 6), None);
+        assert_eq!(dims.oriented_to_square_span(6, 8), None);
+        assert_eq!(dims.oriented_to_square_span(7, 7), None);
+    }
+
     use std::collections::HashSet;
 
     use super::*;

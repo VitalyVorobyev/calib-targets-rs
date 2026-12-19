@@ -129,7 +129,8 @@ A successful detection is a `GridDetection`:
 - `grid(): &LabelledGrid` — the recovered component. `entries()` is one
   `GridEntry` per placed feature; `bbox()` is the inclusive
   coordinate bounding box; `dimensions()` echoes any caller-supplied
-  `GridDimensions`.
+  `GridDimensions`, oriented to the returned labelling (a square lattice's
+  bound applies in either axis order, so it may come back transposed).
 - `fit(): &LatticeFit` — the mandatory fitted model-plane-to-image
   projective transform (`model_to_image`) plus a residual summary
   (`residuals.count`, `residuals.mean_px`, `residuals.max_px`).

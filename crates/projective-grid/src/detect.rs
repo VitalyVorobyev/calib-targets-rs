@@ -188,6 +188,10 @@ impl<'a> DetectionRequest<'a> {
     }
 
     /// Constrain the maximum feature-coordinate span of a detected grid.
+    ///
+    /// For [`LatticeKind::Square`] the bound applies up to the lattice's D4
+    /// symmetry: `GridDimensions::new(7, 6)` and `GridDimensions::new(6, 7)`
+    /// admit the same components. See [`GridDimensions`].
     #[must_use]
     pub fn with_dimensions(mut self, dimensions: GridDimensions) -> Self {
         self.dimensions = Some(dimensions);

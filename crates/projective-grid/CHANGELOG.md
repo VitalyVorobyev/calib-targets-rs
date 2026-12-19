@@ -7,6 +7,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `GridDimensions` bound a `LatticeKind::Square` detection up to the
+  lattice's D4 symmetry: a component is accepted when its labelled span fits
+  `width × height` in either axis order. The check used to run in the
+  builder's provisional axis order, so sub-pixel noise decided whether a
+  correct non-square labelling (e.g. 7 × 6) was refused with
+  `GridError::DegenerateGeometry` (#159). A component that fits neither order
+  is still refused. `LabelledGrid::dimensions` is reported in the returned
+  labelling's axis order: the caller's order when the span fits it, otherwise
+  transposed.
+
 ## [0.15.0] - 2026-11-24
 
 Breaking: the D4 transform table is unified (and reordered) and
