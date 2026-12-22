@@ -1,13 +1,9 @@
-# calib-targets 0.18.0
+# calib-targets 0.18.1
 
-More chessboard corners on dense, strongly distorted boards with no new wrong
-labels, and two precision fixes: a labelled grid is always right-handed (a
-strongly sheared view can no longer come out mirrored), and a ChArUco fragment
-joins the board only when its corners agree with the board's geometry. Both
-reach the native library unchanged in shape. The Rust crates add an opt-in
-blur-aware photometric corner refiner and a physical defocus model (not yet in
-the C API); see the
-[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0180).
+The WebAssembly package's ChArUco and PuzzleBoard presets take the caller's
+cell size, so a sweep reports target positions in the caller's units. The Rust,
+Python and C APIs and their detection results are unchanged from 0.18.0; see the
+[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0181).
 
 ## Native C API archives
 
@@ -24,10 +20,9 @@ version, not the workspace version.
 
 ## ABI 6.0.4
 
-Workspace 0.18.0 ships the 6.0.4 native ABI, with no type, layout or symbol
-change since 6.0.0: a caller built against 6.0.0–6.0.3 links and runs
-unchanged. Detection results change as described above, and a tightly packed
-image (`stride == width`) is no longer copied before detection. A caller
+Workspace 0.18.1 ships the 6.0.4 native ABI, as 0.18.0 did, with no type,
+layout or symbol change since 6.0.0: a caller built against 6.0.0–6.0.3 links
+and runs unchanged. A caller
 built against 5.x or earlier must relink and rebuild every caller-allocated
 array, because several structs differ in size. Older ABI history is in
 [`CHANGELOG.md`](../../CHANGELOG.md) and the

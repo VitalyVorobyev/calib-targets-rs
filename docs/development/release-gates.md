@@ -129,6 +129,14 @@ crates when a boundary is not clear.
 native FFI archives) and `wasm-vX.Y.Z` (npm). It does not publish
 `projective-grid`.
 
+**macOS.** No release waits for a GitHub macOS machine. `release-pypi.yml`
+cross-builds the macOS wheel on Linux, so run gate 5 on a Mac before tagging;
+`release-native-ffi.yml` publishes the Linux and Windows archives first and adds
+the macOS one when its job has run. If that job never starts, build the archive
+on a Mac with the workflow's "Build release archive" commands and add it with
+`gh release upload vX.Y.Z <archive>`. `gh workflow run release-pypi.yml -f
+tag=vX.Y.Z` publishes an existing tag to PyPI again.
+
 **`projective-grid` releases** are independent. Push
 `projective-grid-vX.Y.Z` only after its `Cargo.toml` contains the same `X.Y.Z`
 and the release commit is on `main`; `publish-projective-grid.yml` tests,

@@ -9,6 +9,12 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+## 0.18.1
+
+The WASM board presets take the caller's cell size. No breaking change, and
+detection results are unchanged; the C ABI stays at 6.0.4. The workspace
+requires `projective-grid` 0.15.1.
+
 ### Added
 
 - **WASM: optional `cell_size`** as the last argument of `charuco_sweep_for_board`,
