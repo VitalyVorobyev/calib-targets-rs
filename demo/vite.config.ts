@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // Served from /demo/ on GitHub Pages and from an iframe in the book: relative asset URLs.
+  // Relative asset URLs: the build works from any path.
   base: "./",
   build: { target: "esnext" },
   worker: { format: "es" },

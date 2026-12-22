@@ -299,7 +299,8 @@ calib-targets gen-screen charuco --rows 5 --cols 7 \
   --margin-px 20 --out-stem reader-board
 ```
 
-In the demo, open **Generate**, select **Screen**, and enter the display geometry. Rust
+In the browser, use the [target generator](https://vitavision.dev/tools/target-generator/): choose
+the screen medium and enter the display geometry. Rust
 applications can call `calib_targets::printable::render_screen_target` with a `TargetSpec`
 and `ScreenTargetOptions`. Python applications can call `calib_targets.render_screen_target`
 with the corresponding target spec and `ScreenTargetOptions`.

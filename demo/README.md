@@ -2,8 +2,8 @@
 
 The browser playground for [`calib-targets`](../README.md): detect chessboards, ChArUco boards,
 marker boards and PuzzleBoards in an image, or generate a printable target and detect it again,
-all in WebAssembly. Nothing leaves the page. It is deployed to GitHub Pages at `/demo/` and embedded
-in the book (`book/src/playground.md`).
+all in WebAssembly. Nothing leaves the page. It is a development and test app, not published: the
+public demo is the [vitavision.dev lab](https://vitavision.dev/labs/calib-targets/).
 
 ## Build and run
 

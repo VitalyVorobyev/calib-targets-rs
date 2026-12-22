@@ -34,8 +34,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Fetch book and demo images
-        run: git lfs pull --include="book/src/img/**,demo/public/samples/**" --exclude=""
+      - name: Fetch book images
+        run: git lfs pull --include="book/src/img/**" --exclude=""
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
@@ -44,20 +44,11 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rust-docs
-          targets: wasm32-unknown-unknown
 
       - name: Install mdBook
         uses: taiki-e/install-action@v2
         with:
           tool: mdbook
-
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: demo/package.json
 
       - name: Cache cargo build
         uses: Swatinem/rust-cache@v2
@@ -72,23 +63,16 @@ jobs:
           echo '<meta http-equiv="refresh" content="0; url=calib_targets_core/index.html">' > target/doc/index.html
           mdbook build book
 
-      - name: Build demo (WASM + Vite)
-        run: |
-          ./scripts/build-wasm.sh
-          cd demo
-          bun install --frozen-lockfile
-          bun run build
-
       - name: Assemble Pages artifact
         run: |
           # Landing page (.github/pages/index.html) is the site root; it also
-          # carries img/ and the performance/ report. mdBook moves off the root
-          # into /book/ so the landing page can own /.
-          mkdir -p public/api public/book public/demo
+          # carries img/, the performance/ report and demo/, a redirect to the
+          # lab on vitavision.dev. mdBook moves off the root into /book/ so the
+          # landing page can own /.
+          mkdir -p public/api public/book
           rsync -a .github/pages/ public/
           rsync -a target/doc/    public/api/
           rsync -a book/book/     public/book/
-          rsync -a demo/dist/     public/demo/
 
       - name: Upload artifact for Pages
         uses: actions/upload-pages-artifact@v3
