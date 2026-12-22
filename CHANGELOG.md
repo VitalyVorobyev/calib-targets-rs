@@ -9,6 +9,13 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+### Added
+
+- **WASM: optional `cell_size`** as the last argument of `charuco_sweep_for_board`,
+  `puzzleboard_sweep_for_board`, `default_charuco_params` and `default_puzzleboard_params`.
+  They always used 1, so a sweep reported every corner's `target_position` in squares rather
+  than in the caller's units. Omitting it still means 1.
+
 ### Changed
 
 - The public browser demo is the

@@ -22,6 +22,7 @@ pub(crate) fn charuco_board_spec(
     cols: u32,
     marker_size_rel: f64,
     dictionary_name: &str,
+    cell_size: Option<f32>,
 ) -> Result<CharucoBoardSpec, JsError> {
     let dictionary = builtin_dictionary(dictionary_name).ok_or_else(|| {
         JsError::new(&format!(
@@ -32,7 +33,7 @@ pub(crate) fn charuco_board_spec(
     Ok(CharucoBoardSpec::new(
         rows,
         cols,
-        1.0,
+        cell_size.unwrap_or(1.0),
         marker_size_rel as f32,
         dictionary,
     ))

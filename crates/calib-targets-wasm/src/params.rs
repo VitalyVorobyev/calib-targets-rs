@@ -40,10 +40,27 @@ pub fn default_marker_board_params() -> Result<JsValue, JsError> {
 /// `search_mode = {"kind": "full"}`,
 /// `scoring_mode = {"kind": "soft_log_likelihood"}`, and
 /// `symmetry_mode = {"kind": "rotations"}` by default.
+///
+/// `cell_size` is the side of one square in your units (typically mm) and sets the scale of the
+/// corners' `target_position`; 1 when omitted. The other board fields (`origin_row`, `origin_col`) take their
+/// defaults: assign your own `board` to the result if yours differ.
 #[wasm_bindgen]
-pub fn default_puzzleboard_params(rows: u32, cols: u32) -> Result<JsValue, JsError> {
-    let spec = PuzzleBoardSpec::new(rows, cols, 1.0).map_err(|e| JsError::new(&e.to_string()))?;
+pub fn default_puzzleboard_params(
+    rows: u32,
+    cols: u32,
+    cell_size: Option<f32>,
+) -> Result<JsValue, JsError> {
+    let spec = puzzleboard_spec(rows, cols, cell_size)?;
     to_js(&PuzzleBoardParams::for_board(spec))
+}
+
+fn puzzleboard_spec(
+    rows: u32,
+    cols: u32,
+    cell_size: Option<f32>,
+) -> Result<PuzzleBoardSpec, JsError> {
+    PuzzleBoardSpec::new(rows, cols, cell_size.unwrap_or(1.0))
+        .map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Return default `CharucoParams` for the given board geometry.
@@ -52,14 +69,19 @@ pub fn default_puzzleboard_params(rows: u32, cols: u32) -> Result<JsValue, JsErr
 /// `marker_size_rel` ∈ (0, 1] is the marker side length relative to the
 /// square. `dictionary_name` is one of [`list_aruco_dictionaries`] (e.g.
 /// `"DICT_4X4_50"`).
+///
+/// `cell_size` is the side of one square in your units (typically mm) and sets the scale of the
+/// corners' `target_position`; 1 when omitted. The other board fields (`marker_layout`, `border_bits`) take their
+/// defaults: assign your own `board` to the result if yours differ.
 #[wasm_bindgen]
 pub fn default_charuco_params(
     rows: u32,
     cols: u32,
     marker_size_rel: f64,
     dictionary_name: &str,
+    cell_size: Option<f32>,
 ) -> Result<JsValue, JsError> {
-    let spec = charuco_board_spec(rows, cols, marker_size_rel, dictionary_name)?;
+    let spec = charuco_board_spec(rows, cols, marker_size_rel, dictionary_name, cell_size)?;
     to_js(&CharucoParams::for_board(spec))
 }
 
@@ -87,23 +109,36 @@ pub fn chessboard_sweep_default() -> Result<JsValue, JsError> {
 /// Return the ChArUco sweep preset for a given board (`CharucoParams::sweep_for_board(&spec)`).
 ///
 /// Pass the array directly to [`detect_charuco_best`](crate::detect_charuco_best).
+///
+/// `cell_size` is the side of one square in your units (typically mm) and sets the scale of the
+/// corners' `target_position`; 1 when omitted. The other board fields (`marker_layout`, `border_bits`) take their
+/// defaults: assign your own `board` to each config if yours differ.
 #[wasm_bindgen]
 pub fn charuco_sweep_for_board(
     rows: u32,
     cols: u32,
     marker_size_rel: f64,
     dictionary_name: &str,
+    cell_size: Option<f32>,
 ) -> Result<JsValue, JsError> {
-    let spec = charuco_board_spec(rows, cols, marker_size_rel, dictionary_name)?;
+    let spec = charuco_board_spec(rows, cols, marker_size_rel, dictionary_name, cell_size)?;
     to_js(&CharucoParams::sweep_for_board(&spec))
 }
 
 /// Return the PuzzleBoard sweep preset for a given board (`PuzzleBoardParams::sweep_for_board(&spec)`).
 ///
 /// Pass the array directly to [`detect_puzzleboard_best`](crate::detect_puzzleboard_best).
+///
+/// `cell_size` is the side of one square in your units (typically mm) and sets the scale of the
+/// corners' `target_position`; 1 when omitted. The other board fields (`origin_row`, `origin_col`) take their
+/// defaults: assign your own `board` to each config if yours differ.
 #[wasm_bindgen]
-pub fn puzzleboard_sweep_for_board(rows: u32, cols: u32) -> Result<JsValue, JsError> {
-    let spec = PuzzleBoardSpec::new(rows, cols, 1.0).map_err(|e| JsError::new(&e.to_string()))?;
+pub fn puzzleboard_sweep_for_board(
+    rows: u32,
+    cols: u32,
+    cell_size: Option<f32>,
+) -> Result<JsValue, JsError> {
+    let spec = puzzleboard_spec(rows, cols, cell_size)?;
     to_js(&PuzzleBoardParams::sweep_for_board(&spec))
 }
 

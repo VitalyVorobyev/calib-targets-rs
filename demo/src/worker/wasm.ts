@@ -48,12 +48,18 @@ export const listArucoDictionaries = (): string[] => raw.list_aruco_dictionaries
 export const puzzlepolePeriods = (): [number, number][] => raw.puzzlepole_periods() as [number, number][];
 
 export const chessboardSweep = (): ChessboardParams[] => raw.chessboard_sweep_default() as ChessboardParams[];
-export const charucoSweep = (rows: number, cols: number, markerRel: number, dictionary: string): CharucoParams[] =>
-  raw.charuco_sweep_for_board(rows, cols, markerRel, dictionary) as CharucoParams[];
+export const charucoSweep = ({
+  rows,
+  cols,
+  marker_size_rel,
+  dictionary,
+  cell_size,
+}: CharucoParams["board"]): CharucoParams[] =>
+  raw.charuco_sweep_for_board(rows, cols, marker_size_rel, dictionary, cell_size) as CharucoParams[];
 export const markerBoardSweep = (board: MarkerBoardSpec): MarkerBoardParams[] =>
   raw.marker_board_sweep_for_board(board) as MarkerBoardParams[];
-export const puzzleboardSweep = (rows: number, cols: number): PuzzleBoardParams[] =>
-  raw.puzzleboard_sweep_for_board(rows, cols) as PuzzleBoardParams[];
+export const puzzleboardSweep = ({ rows, cols, cell_size }: PuzzleBoardParams["board"]): PuzzleBoardParams[] =>
+  raw.puzzleboard_sweep_for_board(rows, cols, cell_size) as PuzzleBoardParams[];
 
 // --- detection ------------------------------------------------------------------------------
 // A detector that finds nothing returns `undefined` or `null`, depending on the entry point.
