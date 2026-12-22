@@ -7,6 +7,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 Older releases are archived under [`docs/changelog/`](docs/changelog/);
 see [Older releases](#older-releases) at the bottom for the index.
 
+## Unreleased
+
+### Changed
+
+- The public browser demo is the
+  [calib-targets lab on vitavision.dev](https://vitavision.dev/labs/calib-targets/).
+  The published `demo/` page redirects to it, and the book links to it instead
+  of embedding the demo. `demo/` remains as a development and test app.
+
 ## 0.18.0
 
 More chessboard corners on dense, distorted boards with no new wrong labels,

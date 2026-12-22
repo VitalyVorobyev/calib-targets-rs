@@ -364,8 +364,10 @@ scripts/build-wasm.sh            # outputs to demo/pkg/
 
 ## Demo
 
-A React / TypeScript / Vite demo app (using `bun`, not `npm`) lives at
-[`demo/`](../../demo):
+The public demo is the
+[calib-targets lab on vitavision.dev](https://vitavision.dev/labs/calib-targets/).
+For development and testing, a React / TypeScript / Vite app (using `bun`, not
+`npm`) lives at [`demo/`](../../demo):
 
 ```bash
 scripts/build-wasm.sh

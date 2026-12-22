@@ -25,8 +25,10 @@ calib-targets gen-screen charuco --rows 5 --cols 7 \
   --margin-px 20 --out-stem reader-board
 ```
 
-You can also open the [playground](playground.md), select **Generate → Screen**,
-enter the same board and display settings, and download PNG and JSON.
+You can also use the [target generator](https://vitavision.dev/tools/target-generator/): choose the
+screen medium, enter the same board and display settings, and download PNG and
+JSON. Rename them to `reader-board.png` and `reader-board.json` to follow the
+steps below.
 
 The example fits a 142 px square pitch, or 12.07 mm. The marker occupies 108 px,
 with six 18 px cells across and 17 px of white padding on each side. The JSON
