@@ -215,6 +215,9 @@ jobs:
       - name: Hand-written TypeScript shapes agree with the schemas
         run: node crates/calib-targets-wasm/tests/check-schema-keys.mjs
 
+      - name: Presets carry the caller's cell size
+        run: node crates/calib-targets-wasm/tests/check-cell-size.mjs
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:

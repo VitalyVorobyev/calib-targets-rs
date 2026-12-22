@@ -89,8 +89,7 @@ function runDetector(request: DetectRequest, { width: w, height: h, gray }: Gray
       const { params } = request;
       const { value, note } = attempt(() => {
         if (!sweep) return wasm.detectCharuco(w, h, gray, chess, params);
-        const { rows, cols, marker_size_rel, dictionary } = params.board;
-        const configs = withUncertainty(wasm.charucoSweep(rows, cols, marker_size_rel, dictionary), chess);
+        const configs = withUncertainty(wasm.charucoSweep(params.board), chess);
         return wasm.detectCharucoBest(w, h, gray, configs);
       });
       return { kind: "charuco", detection: value, ...noted(note) };
@@ -108,12 +107,7 @@ function runDetector(request: DetectRequest, { width: w, height: h, gray }: Gray
       const { params } = request;
       if (sweep) {
         const { value, note } = attempt(() =>
-          wasm.detectPuzzleBoardBest(
-            w,
-            h,
-            gray,
-            withUncertainty(wasm.puzzleboardSweep(params.board.rows, params.board.cols), chess),
-          ),
+          wasm.detectPuzzleBoardBest(w, h, gray, withUncertainty(wasm.puzzleboardSweep(params.board), chess)),
         );
         return { kind: "puzzleboard", detection: value, diagnostics: null, ...noted(note) };
       }

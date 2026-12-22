@@ -72,11 +72,11 @@ here.
 ## <a id="b-9"></a>B-9 · PuzzleBoard binding helpers fix `cell_size = 1` and require unused `rows`/`cols`
 **Sev P2 · Effort S · API semver**
 
-- **Problem.** Python `default_puzzleboard_params(rows, cols)` and WASM
-  `default_puzzleboard_params` / `puzzleboard_sweep_for_board` (and WASM
-  `charuco_board_spec`) require `rows`/`cols`, which `Full` search only
-  validates, and hard-code `cell_size = 1.0` — the one value that sets
-  `target_position`.
+- **Problem.** Python `default_puzzleboard_params(rows, cols)` hard-codes
+  `cell_size = 1.0` — the one value that sets `target_position` — and it and
+  WASM `default_puzzleboard_params` / `puzzleboard_sweep_for_board` require
+  `rows`/`cols`, which `Full` search only validates. The WASM functions take an
+  optional `cell_size`.
 - **Fix.** Take `cell_size`; default to `PuzzleBoardSpec::master(cell_size)`.
 
 ## <a id="b-10"></a>B-10 · Binding and tooling parity gaps

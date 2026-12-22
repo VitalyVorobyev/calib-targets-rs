@@ -112,7 +112,7 @@ const bundle = render_puzzleboard_bundle(10, 10, 20.0, 150);
 // bundle.json_text  / bundle.svg_text  / bundle.dxf_text  → string
 // bundle.png_bytes                                         → Uint8Array
 
-const params = default_puzzleboard_params(10, 10);
+const params = default_puzzleboard_params(10, 10, /*cell_size=*/20.0);
 params.decode.search_mode = { kind: "fixed_board" };
 params.decode.scoring_mode = { kind: "soft_log_likelihood" };
 params.decode.symmetry_mode = { kind: "rotations" }; // default
@@ -268,6 +268,8 @@ spec or invalid parameters.
 | `detect_puzzlepole_best(w, h, px, configs)` | `PuzzlePoleDetection \| null` |
 | `diagnose_puzzlepole(w, h, px, cfg, params)` | `{ result: PuzzlePoleDetection \| null, diagnostics: PuzzleBoardDiagnostics }` |
 | `diagnose_puzzlepole_with_corners(w, h, px, corners, params)` | same as `diagnose_puzzlepole` |
+| `charuco_sweep_for_board(rows, cols, marker_size_rel, dict_name, cell_size?)` | `CharucoParams[]` — pass to `detect_charuco_best` |
+| `puzzleboard_sweep_for_board(rows, cols, cell_size?)` | `PuzzleBoardParams[]` — pass to `detect_puzzleboard_best` |
 | `puzzlepole_sweep_for_pole(pole)` | `PuzzlePoleParams[]` — pass to `detect_puzzlepole_best` |
 | `puzzlepole_periods()`, `puzzlepole_distinct_poles(c, a, mm)` | supported periods and disjoint pole specs |
 | `detect_marker_board(w, h, px, cfg, params)` | `MarkerBoardDetection \| null` |
@@ -286,7 +288,10 @@ spec or invalid parameters.
 | `render_marker_board_bundle(inner_rows, inner_cols, square_mm, dpi)` | `GeneratedTargetBundle` |
 | `render_puzzleboard_bundle(rows, cols, square_mm, dpi)` | `GeneratedTargetBundle` |
 | `render_target_bundle_json(doc)` | `GeneratedTargetBundle` — full `PrintableTargetDocument`: page size, orientation, margin and every spec field |
-| `default_chess_config()`, `default_chessboard_params()`, `default_puzzleboard_params(rows, cols)`, `default_puzzlepole_params(c, a, mm)`, `default_marker_board_params()` | baseline configs |
+| `default_chess_config()`, `default_chessboard_params()`, `default_charuco_params(rows, cols, marker_size_rel, dict_name, cell_size?)`, `default_puzzleboard_params(rows, cols, cell_size?)`, `default_puzzlepole_params(c, a, mm)`, `default_marker_board_params()` | baseline configs |
+
+`cell_size` is the side of one square in your units and sets the scale of each corner's
+`target_position`; 1 when omitted.
 
 ## JSON Schemas
 
