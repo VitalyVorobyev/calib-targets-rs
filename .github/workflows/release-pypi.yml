@@ -1,21 +1,44 @@
 name: Release to PyPI
 
+# No job runs on a GitHub macOS machine: they are often unavailable for hours. The macOS wheel
+# is cross-built on Linux with zig and tested on a Mac (docs/development/release-gates.md).
 on:
   push:
     tags:
       - "v*"
+  # Publish a tag again with the workflow of the branch it is started from.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, e.g. v0.18.1"
+        required: true
+        type: string
+  # Builds only, when this file changes.
+  pull_request:
+    paths:
+      - ".github/workflows/release-pypi.yml"
 
 jobs:
   build-wheels:
-    name: Build wheels (${{ matrix.os }})
+    name: Build wheels (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - name: linux
+            os: ubuntu-latest
+          - name: windows
+            os: windows-latest
+          - name: macos
+            os: ubuntu-latest
+            target: aarch64-apple-darwin
+            zig: --zig
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Python 3.10 (PyO3)
         uses: actions/setup-python@v5
@@ -29,8 +52,10 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           command: build
+          target: ${{ matrix.target }}
           args: >-
             --release
+            ${{ matrix.zig }}
             -m crates/calib-targets-py/Cargo.toml
             --out dist
           manylinux: auto
@@ -38,7 +63,7 @@ jobs:
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ matrix.os }}
+          name: dist-${{ matrix.name }}
           path: dist/*
 
   build-sdist:
@@ -46,6 +71,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Python 3.10 (PyO3)
         uses: actions/setup-python@v5
@@ -69,6 +96,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
+    if: github.event_name != 'pull_request'
     needs: [build-wheels, build-sdist]
     runs-on: ubuntu-latest
 
@@ -84,6 +112,20 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
+
+      # A tag that disagrees with Cargo.toml's version must not reach PyPI.
+      - name: Check the artifacts carry the tag's version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          for f in dist/*; do
+            case "$(basename "$f")" in
+              "calib_targets-$ver-"*.whl | "calib_targets-$ver.tar.gz") ;;
+              *) echo "::error::$f does not match tag $TAG"; exit 1 ;;
+            esac
+          done
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
