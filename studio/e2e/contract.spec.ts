@@ -104,3 +104,49 @@ test("overlay marks sit at the server's fed-image coordinates", async ({ page, r
   await page.mouse.move(expected.x, expected.y);
   await expect(page.getByText(`x ${first.x.toFixed(2)} · y ${first.y.toFixed(2)}`)).toBeVisible();
 });
+
+test("a corner under the origin ring keeps its own readout, whichever layer mounted last", async ({
+  page,
+  request,
+}) => {
+  const label = "testdata/mid.png";
+  const detection = (await (
+    await request.post("/api/detect", { data: { label, detector: "chessboard", compare_baseline: false } })
+  ).json()) as { detection: { corners: { i: number; j: number; x: number; y: number }[] } };
+  const corners = detection.detection.corners;
+  const minI = Math.min(...corners.map((c) => c.i));
+  const minJ = Math.min(...corners.map((c) => c.j));
+  const origin = corners.find((c) => c.i === minI && c.j === minJ)!;
+  expect(origin).toBeTruthy();
+
+  await page.goto(`/image/${label}`);
+  const canvas = page.getByLabel(`Image canvas, ${label}`);
+  const image = canvas.locator("img").first();
+  await expect(image).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const box = (await image.boundingBox())!;
+  const scale = box.width / (await image.evaluate((el: HTMLImageElement) => el.naturalWidth));
+  const readout = page.getByText(`x ${origin.x.toFixed(2)} · y ${origin.y.toFixed(2)}`);
+
+  // Two marks at one spot tie on distance, and the stage settles a tie by layer id, which React
+  // generates in mount order and the stage compares as text. Hiding and showing a layer mounts it
+  // last. Corners, rings, corners again puts the corners after the rings at least once between two
+  // ids of the same length, so a tie would go to the ring in one of the rounds.
+  for (const layer of ["Corners", "Origin / far", "Corners"]) {
+    for (const visible of [false, true]) {
+      await page.getByRole("button", { name: "Layers", exact: true }).click();
+      const item = page.getByRole("menuitemcheckbox", { name: layer, exact: true });
+      await item.click();
+      await page.keyboard.press("Escape");
+      await expect(item).toBeHidden();
+      await page.getByRole("button", { name: "Layers", exact: true }).click();
+      await expect(item).toBeChecked({ checked: visible });
+      await page.keyboard.press("Escape");
+      await expect(item).toBeHidden();
+    }
+    await page.mouse.move(box.x + 2, box.y + 2);
+    await expect(readout).toBeHidden();
+    await page.mouse.move(box.x + (origin.x + 0.5) * scale, box.y + (origin.y + 0.5) * scale);
+    await expect(readout, `after showing "${layer}" again`).toBeVisible();
+  }
+});
