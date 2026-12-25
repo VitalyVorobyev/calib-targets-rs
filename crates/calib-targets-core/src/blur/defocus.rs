@@ -202,7 +202,7 @@ impl ThinLensDefocusModel {
     pub fn sharp_focus_depth_mm(&self, u: f64, v: f64) -> Option<f64> {
         let vs = self.sensor_distance_at_pixel(u, v)?;
         let denom = vs - self.focal_length_mm;
-        (denom > 1e-12).then(|| self.focal_length_mm * vs / denom)
+        (denom > 1e-12).then_some(self.focal_length_mm * vs / denom)
     }
 
     /// Predict the total blur covariance and exact analytic parameter Jacobians at
