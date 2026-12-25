@@ -15,7 +15,7 @@ jobs:
         toolchain: [stable]
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Fetch Rust image fixtures
         run: git lfs pull --include="testdata/**" --exclude=""
@@ -107,7 +107,7 @@ jobs:
     # reverts nothing. This is the pre-merge gate that was missing.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook
@@ -140,7 +140,7 @@ jobs:
       # rust-toolchain.toml pins `stable`; RUSTUP_TOOLCHAIN outranks it.
       RUSTUP_TOOLCHAIN: "1.91"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -160,7 +160,7 @@ jobs:
     # nalgebra. The lockfile resolves 0.35; this job holds the range honest at its low end.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Fetch Rust image fixtures
         run: git lfs pull --include="testdata/**" --exclude=""
@@ -181,7 +181,7 @@ jobs:
   wasm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Fetch demo sample images
         run: git lfs pull --include="demo/public/samples/**" --exclude=""
@@ -269,7 +269,7 @@ jobs:
     name: Studio frontend
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -289,13 +289,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Fetch Python image fixtures
         run: git lfs pull --include="testdata/**" --exclude=""
 
       - name: Setup Python 3.10 (PyO3)
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.10"
 
@@ -344,7 +344,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
