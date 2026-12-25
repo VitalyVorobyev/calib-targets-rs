@@ -4,7 +4,7 @@ use calib_targets_charuco::CharucoParams;
 use calib_targets_chessboard::{
     ChessCorner, ChessboardDetector as ChessDetector, ChessboardParams,
 };
-use calib_targets_core::DetectorConfig;
+use calib_targets_core::ChessConfigInput;
 use calib_targets_marker::{MarkerBoardDetector, MarkerBoardParams};
 use calib_targets_puzzleboard::{PuzzleBoardParams, PuzzlePoleParams};
 use wasm_bindgen::prelude::*;
@@ -28,7 +28,7 @@ pub fn detect_corners(
     chess_cfg: JsValue,
 ) -> Result<JsValue, JsError> {
     let view = gray_view(pixels, width, height)?;
-    let cfg: DetectorConfig = from_js(chess_cfg)?;
+    let cfg = from_js::<ChessConfigInput>(chess_cfg)?.into();
     let corners = calib_targets_chessboard::detect_corners(&view, &cfg);
     to_js(&corners)
 }

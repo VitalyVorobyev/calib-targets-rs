@@ -110,8 +110,8 @@ class PositionCovariance:
     The symmetric matrix ``[[xx, xy], [xy, yy]]`` the ``chess-corners``
     localizer reports for a refined corner: image noise propagated through
     the localizer plus its systematic error. Corners carry ``None`` instead
-    when none was measured — uncertainty off, an upscale stage, a refiner that
-    reports none, or a noise estimate that declined (e.g. JPEG input; supply
+    when none was measured — uncertainty off, an upscale stage without an image
+    refiner, a refiner that reports none, or a noise estimate that declined (e.g. JPEG input; supply
     ``ChessConfig.noise_sigma``). Serializes as ``{"xx", "xy", "yy"}``.
     """
 

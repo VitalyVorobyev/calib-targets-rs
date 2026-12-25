@@ -1,6 +1,6 @@
 use crate::board::CharucoBoardSpec;
 use calib_targets_chessboard::ChessboardParams;
-use calib_targets_core::{default_chess_config, DetectorConfig};
+use calib_targets_core::{default_chess_config, ChessConfigInput, DetectorConfig};
 use chess_corners::DetectionStrategy;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -19,8 +19,8 @@ pub struct CharucoParams {
     /// whose corners would otherwise fall inside the ChESS ring margin —
     /// the common failure mode on small ChArUco cutouts. Corner positions are
     /// always reported in input-image pixels regardless; an upscaled pass
-    /// reports no position covariance (interpolated pixels carry correlated
-    /// noise).
+    /// reports a position covariance only with an image refiner (interpolated
+    /// pixels carry correlated noise).
     ///
     /// This is the *main* detection pass; the local re-detection of individual
     /// suspicious corners runs on separate, internal fixed defaults.
@@ -32,7 +32,11 @@ pub struct CharucoParams {
     /// and the facade's `detect_charuco` / `detect_charuco_best`. The
     /// `*_with_corners` entry points consume an already-detected
     /// `&[ChessCorner]` and never read this field.
-    #[serde(default = "default_chess_config")]
+    #[serde(
+        default = "default_chess_config",
+        deserialize_with = "ChessConfigInput::deserialize_config"
+    )]
+    #[cfg_attr(feature = "schemars", schemars(with = "ChessConfigInput"))]
     pub chess: DetectorConfig,
     /// Pixels per board square in the canonical sampling space.
     #[serde(default = "default_px_per_square")]
@@ -264,6 +268,13 @@ pub(crate) fn redetect_params(front_end: &DetectorConfig) -> DetectorConfig {
         cfg.strategy = DetectionStrategy::Chess(chess);
     }
     cfg.refiner = front_end.refiner;
+    if cfg.validate().is_err() {
+        // A localizer the detector refuses never produced a corner: these ones
+        // came from the caller, and the workspace default re-detects them.
+        let default = default_chess_config();
+        cfg.strategy = default.strategy;
+        cfg.refiner = default.refiner;
+    }
     cfg
 }
 
@@ -414,6 +425,35 @@ mod tests {
         // The gates are still the re-detection's own.
         assert_eq!(cfg.threshold, 0.0);
         assert!(cfg.orientation_method.is_none());
+    }
+
+    #[test]
+    fn redetect_params_fall_back_when_the_localizer_is_invalid() {
+        let mut saddle = chess_corners::SaddlePointConfig::default();
+        saddle.radius = 0;
+        for front_end in [
+            default_chess_config().with_refiner(chess_corners::ImageRefiner::SaddlePoint(saddle)),
+            default_chess_config().with_chess(|c| c.center_of_mass.radius = -1),
+        ] {
+            assert!(front_end.validate().is_err());
+            assert_eq!(
+                redetect_params(&front_end),
+                redetect_params(&default_chess_config())
+            );
+        }
+    }
+
+    #[test]
+    fn a_partial_chess_config_sets_no_image_refiner() {
+        let board = CharucoBoardSpec::new(5, 7, 20.0, 0.75, builtin_dict());
+        let mut value = serde_json::to_value(CharucoParams::for_board(board)).unwrap();
+        value["chess"] = serde_json::json!({"threshold": 15.0});
+        let params: CharucoParams = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(params.chess, DetectorConfig::chess().with_threshold(15.0));
+
+        value.as_object_mut().unwrap().remove("chess");
+        let params: CharucoParams = serde_json::from_value(value).unwrap();
+        assert_eq!(params.chess, default_chess_config());
     }
 
     #[test]

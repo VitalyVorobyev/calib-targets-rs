@@ -151,8 +151,9 @@ pub fn run_snap(
 /// An upscaled snap is resampled here, before the corner detector sees it:
 /// interpolation correlates the noise of neighbouring pixels, so the white-noise
 /// covariance model — and the noise estimate behind it — would be wrong, and
-/// in upscaled-pixel units besides. `chess-corners` refuses a covariance for
-/// its own `upscale` for the same reason; this does the same for ours.
+/// in upscaled-pixel units besides. `chess-corners` reports none for
+/// corners it locates in its own upscaled copy for the same reason; this does
+/// the same for ours.
 fn corner_config_for_fed_image(chess_cfg: &DetectorConfig, upscale: u32) -> DetectorConfig {
     if upscale > 1 {
         chess_cfg.with_uncertainty(Uncertainty::Off)

@@ -10,7 +10,7 @@
 use super::PuzzlePoleSpec;
 use crate::detector::{PuzzleBoardAdvancedTuning, PuzzleBoardScoringMode, PuzzleBoardSymmetryMode};
 use calib_targets_chessboard::ChessboardParams;
-use calib_targets_core::{default_chess_config, DetectorConfig};
+use calib_targets_core::{default_chess_config, ChessConfigInput, DetectorConfig};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
@@ -41,7 +41,11 @@ pub const MIN_AXIAL_SPAN: u32 = 8;
 #[serde(deny_unknown_fields)]
 pub struct PuzzlePoleParams {
     /// ChESS corner front-end configuration, as for a planar board.
-    #[serde(default = "default_chess_config")]
+    #[serde(
+        default = "default_chess_config",
+        deserialize_with = "ChessConfigInput::deserialize_config"
+    )]
+    #[cfg_attr(feature = "schemars", schemars(with = "ChessConfigInput"))]
     pub chess: DetectorConfig,
     /// Chessboard grid-assembly parameters.
     #[serde(default)]

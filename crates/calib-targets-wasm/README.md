@@ -224,7 +224,7 @@ default; switch it on in the ChESS config with
 `uncertainty: { propagated: { noise: "estimate" } }`, or
 `{ propagated: { noise: { known: σ } } }` with a known sensor noise in gray
 levels. It is absent when none was measured: the uncertainty is off, an
-upscale stage is active, or the noise estimate declined (typical of JPEG
+upscale stage is active without an image refiner, or the noise estimate declined (typical of JPEG
 input — supply the noise level). See
 [chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html).
 

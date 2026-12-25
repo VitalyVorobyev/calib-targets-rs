@@ -26,6 +26,9 @@
 //! image as supplied so the library no longer conflates preprocessing
 //! with detection.
 
+use chess_corners::{DetectionParams, DetectionStrategy, MultiscaleConfig, UpscaleConfig};
+use serde::{Deserialize, Deserializer};
+
 pub use chess_corners::{
     DetectorConfig, ImageRefiner, NoiseLevel, OnRefinerReject, OrientationMethod, Uncertainty,
 };
@@ -76,7 +79,7 @@ const WORKSPACE_CHESS_THRESHOLD: f32 = 15.0;
 /// ([`OnRefinerReject::KeepCenterOfMass`]) instead of being dropped, so the
 /// refiner does not cost corners. It was measured in that form.
 ///
-/// Every other field keeps the upstream default — including the
+/// Every other field has its [`DetectorConfig::chess`] value — including the
 /// position-uncertainty tier, which is `Uncertainty::Off`: corners carry no
 /// position covariance. Select `Uncertainty::Propagated` to get one (it costs
 /// a per-image noise estimate plus a few percent of the corner pass); corner
@@ -107,10 +110,151 @@ pub fn default_chess_config() -> DetectorConfig {
         .with_chess(|c| c.on_refiner_reject = OnRefinerReject::KeepCenterOfMass)
 }
 
+/// A [`DetectorConfig`] read from JSON, a Python dict or a JS object, where an
+/// omitted key has its [`DetectorConfig::chess`] value: in particular, an
+/// omitted `refiner` is none.
+///
+/// `DetectorConfig` itself fills omitted keys from `DetectorConfig::default()`,
+/// which since `chess-corners` 2.2 sets a saddle-point refiner that drops the
+/// corners it rejects. Every place this workspace reads a corner config goes
+/// through this type instead, so a partial config keeps its meaning.
+///
+/// Workspace-internal; not part of the semver contract.
+#[doc(hidden)]
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ChessConfigInput {
+    strategy: DetectionStrategy,
+    threshold: f32,
+    detection: DetectionParams,
+    multiscale: MultiscaleConfig,
+    upscale: UpscaleConfig,
+    refiner: Option<ImageRefiner>,
+    orientation_method: Option<OrientationMethod>,
+    merge_radius: f32,
+    uncertainty: Uncertainty,
+}
+
+impl Default for ChessConfigInput {
+    fn default() -> Self {
+        let base = DetectorConfig::chess();
+        Self {
+            strategy: base.strategy,
+            threshold: base.threshold,
+            detection: base.detection,
+            multiscale: base.multiscale,
+            upscale: base.upscale,
+            refiner: base.refiner,
+            orientation_method: base.orientation_method,
+            merge_radius: base.merge_radius,
+            uncertainty: base.uncertainty,
+        }
+    }
+}
+
+impl From<ChessConfigInput> for DetectorConfig {
+    fn from(input: ChessConfigInput) -> Self {
+        let mut cfg = DetectorConfig::chess();
+        cfg.strategy = input.strategy;
+        cfg.threshold = input.threshold;
+        cfg.detection = input.detection;
+        cfg.multiscale = input.multiscale;
+        cfg.upscale = input.upscale;
+        cfg.refiner = input.refiner;
+        cfg.orientation_method = input.orientation_method;
+        cfg.merge_radius = input.merge_radius;
+        cfg.uncertainty = input.uncertainty;
+        cfg
+    }
+}
+
+impl ChessConfigInput {
+    /// `#[serde(deserialize_with)]` function for a `DetectorConfig` field.
+    pub fn deserialize_config<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<DetectorConfig, D::Error> {
+        Self::deserialize(deserializer).map(DetectorConfig::from)
+    }
+}
+
+/// The schema of [`DetectorConfig`] with this type's default for `refiner`.
+#[cfg(feature = "schemars")]
+impl schemars::JsonSchema for ChessConfigInput {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        DetectorConfig::schema_name()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let mut schema = DetectorConfig::json_schema(generator);
+        schema.insert(
+            "description".to_owned(),
+            "ChESS corner detector configuration. An omitted key has the value of the \
+             single-scale ChESS preset; in particular an omitted `refiner` is none."
+                .into(),
+        );
+        let refiner = schema
+            .pointer_mut("/properties/refiner")
+            .and_then(serde_json::Value::as_object_mut)
+            .expect("DetectorConfig has a `refiner` property");
+        refiner.insert("default".to_owned(), serde_json::Value::Null);
+        refiner.insert(
+            "description".to_owned(),
+            "Image-refinement stage, or `null` (the default) to keep the detector's own \
+             subpixel localizer: ChESS's center of mass, Radon's peak fit."
+                .into(),
+        );
+        schema
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chess_corners::DetectionStrategy;
+
+    fn read(json: serde_json::Value) -> Result<DetectorConfig, serde_json::Error> {
+        serde_json::from_value::<ChessConfigInput>(json).map(DetectorConfig::from)
+    }
+
+    #[test]
+    fn omitted_config_keys_have_the_chess_preset_values() {
+        assert_eq!(
+            read(serde_json::json!({})).unwrap(),
+            DetectorConfig::chess()
+        );
+        let partial = read(serde_json::json!({"threshold": 15.0})).unwrap();
+        assert_eq!(partial, DetectorConfig::chess().with_threshold(15.0));
+        assert_eq!(partial.refiner, None);
+        assert!(read(serde_json::json!({"no_such_key": 1})).is_err());
+    }
+
+    #[test]
+    fn config_input_reads_every_upstream_key() {
+        // Every value differs from the preset's, so a key `ChessConfigInput`
+        // did not carry over would show; one it did not know would be an error.
+        let cfg = DetectorConfig::radon()
+            .with_threshold(0.25)
+            .with_detection(|d| {
+                d.nms_radius += 1;
+                d.min_cluster_size += 1;
+            })
+            .with_multiscale(MultiscaleConfig::pyramid(2, 64, 5))
+            .with_upscale(UpscaleConfig::fixed(2))
+            .with_refiner(ImageRefiner::saddle_point())
+            .without_orientation()
+            .with_merge_radius(1.5)
+            .with_uncertainty(Uncertainty::Propagated {
+                noise: NoiseLevel::Known(2.0),
+            });
+        let json = serde_json::to_value(cfg).unwrap();
+        let preset = serde_json::to_value(DetectorConfig::chess()).unwrap();
+        for (key, value) in json.as_object().unwrap() {
+            assert_ne!(value, &preset[key], "`{key}` is not exercised");
+        }
+        assert_eq!(read(json).unwrap(), cfg);
+        for cfg in [default_chess_config(), DetectorConfig::chess()] {
+            assert_eq!(read(serde_json::to_value(cfg).unwrap()).unwrap(), cfg);
+        }
+    }
 
     #[test]
     fn default_chess_config_overrides_threshold() {
@@ -146,8 +290,8 @@ mod tests {
         // here from the per-strategy config in 1.0) stay at upstream defaults.
         assert_eq!(cfg.detection, baseline.detection);
 
-        // The position-uncertainty tier and the image refiner stay at upstream
-        // defaults too: no covariance, and the ChESS center of mass.
+        // The position-uncertainty tier and the image refiner stay at the
+        // preset's values too: no covariance, and the ChESS center of mass.
         assert_eq!(cfg.uncertainty, baseline.uncertainty);
         assert_eq!(cfg.uncertainty, chess_corners::Uncertainty::Off);
         assert_eq!(cfg.refiner, baseline.refiner);

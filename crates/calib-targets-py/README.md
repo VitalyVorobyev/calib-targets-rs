@@ -319,7 +319,7 @@ Every corner type (`LabeledCorner`, `ChessboardCorner`, `CharucoCorner`,
 levels.
 
 It is `None` when none was measured: the uncertainty is off (the default), an
-upscale stage is active, or the frame's noise estimate declined — typical of
+upscale stage is active without an image refiner, or the frame's noise estimate declined — typical of
 JPEG input; supply `noise_sigma` then.
 Positions do not depend on it. Model and caveats:
 [chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html).

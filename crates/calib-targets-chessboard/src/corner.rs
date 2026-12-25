@@ -72,8 +72,8 @@ pub struct CornerFrame {
     /// The image noise σ (gray levels) the corners' position covariances were
     /// computed with: the supplied `NoiseLevel::Known` value or the per-image
     /// estimate. `None` when no corner carries a covariance — the config's
-    /// uncertainty tier is `Off` (the default), an upscale stage is active, or
-    /// the estimate declined.
+    /// uncertainty tier is `Off` (the default), an upscale stage is active
+    /// without an image refiner, or the estimate declined.
     pub noise_sigma: Option<f32>,
 }
 
@@ -141,11 +141,11 @@ fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
 pub struct ChessCorner {
     /// Corner position in pixel coordinates.
     pub position: Point2<f32>,
-    /// Covariance of [`Self::position`] in px², as `chess-corners` reported
-    /// it. `None` when the uncertainty tier is off (the default), an upscale
-    /// stage is active, or the frame's noise level is unknown (the estimate
-    /// declined — supply it with `NoiseLevel::Known`); see
-    /// [`PositionCovariance`].
+    /// Covariance of [`Self::position`] in px², as `chess-corners` reported it.
+    /// `None` when the uncertainty tier is off (the default), an upscale stage
+    /// is active without an image refiner, or the frame's noise level is
+    /// unknown (the estimate declined — supply it with `NoiseLevel::Known`);
+    /// see [`PositionCovariance`].
     #[serde(default)]
     pub position_covariance: Option<PositionCovariance>,
     /// Two local grid-axis directions, each with the standard error of its

@@ -9,6 +9,46 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+## 0.18.2 — 2026-12-25
+
+Moves to `chess-corners` 2.2, whose corner detection is several times faster in
+builds without the nightly `simd` feature, the Python wheels included. No
+breaking change, and detection results of the default configuration are
+unchanged. The C ABI moves to 6.0.5 (no type, layout or symbol change; results
+change only with the opt-in corner stages listed below).
+
+### Fixed
+
+- **A corner config that leaves out `refiner` runs without one again.**
+  `chess-corners` 2.2 fills the keys missing from a JSON, dict or JS corner
+  config from its new default, which adds a saddle-point refiner that drops the
+  corners it rejects. Releases since 0.16.0 accept `chess-corners` 2.2, so a Rust
+  application that resolves it got that refiner from a config such as
+  `{"threshold": 15.0}`. In the `chess` field of the ChArUco, PuzzleBoard,
+  PuzzlePole and marker-board params, and in the corner config argument of the
+  Python and WASM functions, a missing key now has its `DetectorConfig::chess()`
+  value whatever the `chess-corners` default is. A `DetectorConfig` you
+  deserialize yourself still follows `chess-corners`.
+- ChArUco detection from corners you supply no longer panics with
+  `chess-corners` 2.2 when `params.chess` holds a localizer it rejects, such as
+  a saddle-point radius of 0.
+
+### Changed
+
+- **Requires `chess-corners` 2.2.** The opt-in stages of the corner config
+  change results; see its
+  [release notes](https://github.com/VitalyVorobyev/chess-corners-rs/blob/main/docs/changelog/2.2.0.md):
+  - the pyramid (`multiscale`) finds more corners, mainly on small squares;
+  - `upscale` merges duplicates by `merge_radius` in input pixels, and the
+    saddle-point refiner then fits the input image, so its corners are more
+    accurate and carry a position covariance;
+  - with the saddle-point refiner, a corner whose fit does not converge has its
+    center-of-mass position.
+- `chess-corners` 2.2 rejects a corner config with a negative or non-finite
+  `threshold` or `merge_radius`, or a saddle-point radius outside `1..=255`.
+  Some of these returned corners before; `detect_corners` now returns none, as
+  for any rejected config. `DetectorConfig::validate` says what is wrong.
+
 ## 0.18.1
 
 The WASM board presets take the caller's cell size. No breaking change, and

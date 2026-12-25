@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use calib_targets_chessboard::ChessboardParams;
 use calib_targets_core::{
-    default_chess_config, Coord, DetectionQuality, DetectorConfig, GridAlignment, LabeledCorner,
-    PositionCovariance, TargetDetection, TargetKind,
+    default_chess_config, ChessConfigInput, Coord, DetectionQuality, DetectorConfig, GridAlignment,
+    LabeledCorner, PositionCovariance, TargetDetection, TargetKind,
 };
 use nalgebra::Point2;
 
@@ -167,8 +167,8 @@ pub struct MarkerBoardParams {
     /// to pre-upscale low-resolution boards (`UpscaleConfig::Fixed`) whose
     /// corners would otherwise fall inside the ChESS ring margin. Corner
     /// positions are always reported in input-image pixels regardless; an
-    /// upscaled pass reports no position covariance (interpolated pixels
-    /// carry correlated noise).
+    /// upscaled pass reports a position covariance only with an image refiner
+    /// (interpolated pixels carry correlated noise).
     ///
     /// Every whole-image entry point runs this front-end over the input image
     /// to produce the corner cloud:
@@ -177,7 +177,11 @@ pub struct MarkerBoardParams {
     /// and the facade's `detect_marker_board` / `detect_marker_board_best`. The
     /// `*_with_corners` entry points consume an already-detected
     /// `&[ChessCorner]` and never read this field.
-    #[serde(default = "default_chess_config")]
+    #[serde(
+        default = "default_chess_config",
+        deserialize_with = "ChessConfigInput::deserialize_config"
+    )]
+    #[cfg_attr(feature = "schemars", schemars(with = "ChessConfigInput"))]
     pub chess: DetectorConfig,
     /// Chessboard-detector parameters for the underlying corner-grid step.
     #[serde(default = "default_marker_chessboard_params")]

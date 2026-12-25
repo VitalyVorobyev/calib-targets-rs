@@ -47,7 +47,7 @@ A corner carries `None` (`null` in JSON, Python and JS; `has_position_covariance
 | Cause | What to do |
 |---|---|
 | `uncertainty` is `Off` (the default) | Switch it on, as [above](#switching-it-on). |
-| An `upscale` stage is active | Interpolated pixels carry correlated noise; none is reported. |
+| An `upscale` stage is active without an image refiner | The center of mass reads interpolated pixels, whose noise is correlated. The saddle-point refiner fits the input image and reports one. |
 | The frame's noise estimate declined — typical of JPEG or demosaiced images | Supply the noise level (`NoiseLevel::Known`), measured on your camera's raw frames. |
 | A saddle-point refinement did not converge for that corner | Give the corner a low weight, or leave it out. |
 

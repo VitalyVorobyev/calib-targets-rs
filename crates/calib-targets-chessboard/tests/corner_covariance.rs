@@ -14,7 +14,9 @@ use calib_targets_chessboard::{
     detect_corner_frame, detect_corners, ChessCorner, ChessboardDetector, ChessboardParams,
     PositionCovariance,
 };
-use chess_corners::{Detector, DetectorConfig, NoiseLevel, Uncertainty, UpscaleConfig};
+use chess_corners::{
+    Detector, DetectorConfig, ImageRefiner, NoiseLevel, Uncertainty, UpscaleConfig,
+};
 
 /// The workspace default with the covariance switched on, the noise level
 /// estimated from each image.
@@ -138,6 +140,14 @@ fn frame_reports_the_noise_level_its_covariances_used() {
         .corners
         .iter()
         .all(|c| c.position_covariance.is_none()));
+
+    // The saddle-point refiner fits the input image, so it does report one.
+    let frame = detect_corner_frame(&view, &up.with_refiner(ImageRefiner::saddle_point()));
+    assert!(frame.noise_sigma.is_some());
+    assert!(frame
+        .corners
+        .iter()
+        .any(|c| c.position_covariance.is_some()));
 
     // The estimate declines on oblique.png.
     let oblique = load("puzzleboard/oblique.png");
