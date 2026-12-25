@@ -37,7 +37,7 @@ pub fn schemas() -> Vec<SchemaFile> {
         // field of the charuco / marker-board / puzzleboard params.
         SchemaFile {
             name: "chess_config.json",
-            schema: schema_of::<calib_targets_core::DetectorConfig>(),
+            schema: schema_of::<calib_targets_core::ChessConfigInput>(),
         },
         SchemaFile {
             name: "chessboard_params.json",

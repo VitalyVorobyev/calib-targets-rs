@@ -260,8 +260,8 @@ impl<'a> Redetector<'a> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum FrameNoise {
     /// The front end ran on this frame and reported this σ: `None` when its
-    /// corners carry no covariance (the tier is off, the image was upscaled,
-    /// or the estimate declined), so re-detected corners carry none either.
+    /// corners carry no covariance (the tier is off, the image was upscaled
+    /// without an image refiner, or the estimate declined), so re-detected corners carry none either.
     Known(Option<f32>),
     /// The corners came from the caller; the noise level is resolved from the
     /// front-end config the first time a corner is measured.
@@ -282,8 +282,9 @@ impl FrameNoise {
 /// `None` when it reports none.
 fn resolve_noise_sigma(image: &GrayImageView<'_>, front_end: &DetectorConfig) -> Option<f32> {
     // An upscale stage interpolates pixels, so their noise is correlated and
-    // the front end reports no covariance.
-    if front_end.upscale.effective_factor() > 1 {
+    // the front end reports no covariance, unless an image refiner fits the
+    // corners in the input image.
+    if front_end.upscale.effective_factor() > 1 && front_end.refiner.is_none() {
         return None;
     }
     match front_end.uncertainty {

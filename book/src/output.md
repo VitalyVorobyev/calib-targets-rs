@@ -84,7 +84,7 @@ C) when no covariance was measured:
 | Cause | What to do |
 |---|---|
 | `uncertainty` is `Off` in the ChESS config (the default) | Select `Uncertainty::Propagated`. |
-| `upscale` is active | Interpolated pixels carry correlated noise, so none is reported. |
+| `upscale` is active without an image refiner | The center of mass reads interpolated pixels, whose noise is correlated, so none is reported. The saddle-point refiner fits the input image and reports one. |
 | The frame's noise estimate declined (typical of JPEG input) | Supply the noise level (`NoiseLevel::Known`), measured on your camera's images. |
 | A saddle-point refinement did not converge for that corner | Give the corner a low weight or leave it out. |
 
@@ -92,7 +92,7 @@ A covariance is only as good as its white-noise assumption. If *you* resample
 or blur the image before detection (resizing it, or `calib_targets::preprocess`),
 neighbouring pixels share noise and the reported covariance is too small; it is
 also in the resampled image's pixels, not the original's. Prefer the detector's
-own `upscale`, which reports none rather than a wrong one.
+own `upscale`, which never reports a wrong one.
 
 Positions are identical whether or not the covariance is computed.
 

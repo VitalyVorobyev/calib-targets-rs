@@ -3,7 +3,7 @@
 use crate::board::PuzzleBoardSpec;
 use crate::detector::{PuzzleBoardDecodeConfig, PuzzleBoardScoringMode};
 use calib_targets_chessboard::ChessboardParams;
-use calib_targets_core::{default_chess_config, DetectorConfig};
+use calib_targets_core::{default_chess_config, ChessConfigInput, DetectorConfig};
 use serde::{Deserialize, Serialize};
 
 /// Configuration for the PuzzleBoard detector.
@@ -19,8 +19,8 @@ pub struct PuzzleBoardParams {
     /// to pre-upscale low-resolution boards (`UpscaleConfig::Fixed`) whose
     /// corners would otherwise fall inside the ChESS ring margin. Corner
     /// positions are always reported in input-image pixels regardless; an
-    /// upscaled pass reports no position covariance (interpolated pixels
-    /// carry correlated noise).
+    /// upscaled pass reports a position covariance only with an image refiner
+    /// (interpolated pixels carry correlated noise).
     ///
     /// Every whole-image entry point runs this front-end over the input image
     /// to produce the corner cloud:
@@ -29,7 +29,11 @@ pub struct PuzzleBoardParams {
     /// and the facade's `detect_puzzleboard` / `detect_puzzleboard_best`. The
     /// `*_with_corners` entry points consume an already-detected
     /// `&[ChessCorner]` and never read this field.
-    #[serde(default = "default_chess_config")]
+    #[serde(
+        default = "default_chess_config",
+        deserialize_with = "ChessConfigInput::deserialize_config"
+    )]
+    #[cfg_attr(feature = "schemars", schemars(with = "ChessConfigInput"))]
     pub chess: DetectorConfig,
     /// Chessboard detection parameters.
     #[serde(default)]

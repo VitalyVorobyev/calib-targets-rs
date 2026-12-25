@@ -80,6 +80,23 @@ def test_custom_threshold_accepted_by_rust() -> None:
     assert _corner_count(result) > 0
 
 
+def test_omitted_refiner_means_none() -> None:
+    """A dict without ``refiner`` runs no image refiner, whatever chess-corners defaults to."""
+    image = _load_gray("mid.png")
+    omitted = _core.detect_chessboard(image, chess_cfg={"threshold": 15.0})
+    none = _core.detect_chessboard(image, chess_cfg={"threshold": 15.0, "refiner": None})
+    saddle = _core.detect_chessboard(
+        image,
+        chess_cfg={
+            "threshold": 15.0,
+            "refiner": ct.ImageRefiner.saddle_point().to_dict(),
+        },
+    )
+    assert omitted is not None
+    assert omitted == none
+    assert omitted != saddle
+
+
 def test_detection_params_accepted_by_rust() -> None:
     """The shared ``detection`` block round-trips through Rust.
 

@@ -622,8 +622,8 @@ typedef struct ct_optional_u32_t {
  * `position_covariance` is valid when `has_position_covariance` is
  * `CT_TRUE`: the corner detector measured the position's covariance. It is
  * `CT_FALSE` when the uncertainty tier is off (the default), an upscale stage
- * is active, or the frame's noise estimate declined (e.g. JPEG input —
- * supply `ct_chess_config_t::noise_sigma`).
+ * is active without the saddle-point refiner, or the frame's noise estimate
+ * declined (e.g. JPEG input — supply `ct_chess_config_t::noise_sigma`).
  */
 typedef struct ct_labeled_corner_t {
   struct ct_point2f_t position;

@@ -28,8 +28,8 @@ Each detected corner carries:
   Option<PositionCovariance>`, `{ xx, xy, yy }` in px²: how far the
   sub-pixel position is likely to be from the true corner. The detectors do
   not read it; they carry it onto every labelled corner they return. It is
-  `None` under `uncertainty: Off` (the default), with an `upscale` stage, and
-  when the frame's noise estimate declines (JPEG input — supply the noise
+  `None` under `uncertainty: Off` (the default), with an `upscale`
+  stage and no image refiner, and when the frame's noise estimate declines (JPEG input — supply the noise
   level with `NoiseLevel::Known`). See
   [chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html).
 

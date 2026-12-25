@@ -123,7 +123,8 @@ fn chess_config_accepts_workspace_default_and_presets() {
     for (name, cfg) in [
         ("DetectorConfig::default", DetectorConfig::default()),
         ("chess", DetectorConfig::chess()),
-        ("chess_multiscale", DetectorConfig::chess_multiscale()),
+        ("fast", DetectorConfig::fast()),
+        ("thorough", DetectorConfig::thorough()),
         ("radon", DetectorConfig::radon()),
         ("radon_multiscale", DetectorConfig::radon_multiscale()),
     ] {

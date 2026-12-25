@@ -126,7 +126,7 @@
     },
     "ChessConfig": {
       "additionalProperties": false,
-      "description": "Configuration for the ChESS detector branch of `DetectionStrategy`.\n\nCarries the detector ring choice and the tuning of ChESS's own subpixel\nlocalizer. The shared NMS / clustering thresholds\n(`DetectionParams`), multiscale, upscale and the optional image\nrefiner (`DetectorConfig::refiner`) live at the top level of\n`DetectorConfig` and apply to both strategies. Descriptors\nalways sample at the detector ring radius.\n\n# Common knobs\n\n- `ring` — choose the detector kernel radius.\n- `center_of_mass` — tune the subpixel\n  localizer.\n- `on_refiner_reject` — keep the\n  corners an image refiner rejects at their center-of-mass position.",
+      "description": "Configuration for the ChESS detector branch of `DetectionStrategy`.\n\nCarries the detector ring choice and the tuning of ChESS's own subpixel\nlocalizer. The shared NMS / clustering thresholds\n(`DetectionParams`), multiscale, upscale and the optional image\nrefiner (`DetectorConfig::refiner`) live at the top level of\n`DetectorConfig` and apply to both strategies. Descriptors\nalways sample at the detector ring radius.\n\n# Common knobs\n\n- `ring` — choose the detector kernel radius.\n- `center_of_mass` — tune the subpixel\n  localizer.\n- `on_refiner_reject` — give the\n  corners an image refiner rejects or does not converge on their\n  center-of-mass position.",
       "properties": {
         "center_of_mass": {
           "$ref": "#/$defs/CenterOfMassConfig",
@@ -137,7 +137,7 @@
         },
         "on_refiner_reject": {
           "$ref": "#/$defs/OnRefinerReject",
-          "description": "What happens to a corner the image refiner\n(`DetectorConfig::refiner`) rejects.\nIgnored when no image refiner is set. Default\n`OnRefinerReject::Drop`, which serializes as an absent key so a\ndefault config stays readable by loaders that predate the field."
+          "description": "What happens to a corner the image refiner\n(`DetectorConfig::refiner`) rejects\nor does not converge on. Ignored when no image refiner is set.\nDefault `OnRefinerReject::Drop`, which serializes as an absent key\nso a default config stays readable by loaders that predate the field."
         },
         "ring": {
           "$ref": "#/$defs/ChessRing",
@@ -377,14 +377,14 @@
       "properties": {
         "min_cluster_size": {
           "default": 2,
-          "description": "Minimum number of positive-response neighbours within the NMS\nwindow that a candidate must have to be accepted (integer `>= 0`,\nunitless count). Increase to suppress isolated noise peaks, at the\ncost of possibly missing weak corners near image boundaries.",
+          "description": "Minimum number of positive-response neighbours within the NMS\nwindow that a candidate must have to be accepted (integer `>= 0`,\nat most the window's `(2·nms_radius + 1)² − 1` neighbours).\nIncrease to suppress isolated noise peaks, at the cost of possibly\nmissing weak corners near image boundaries.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "nms_radius": {
           "default": 2,
-          "description": "Non-maximum-suppression half-radius, in working-resolution pixels\n(integer `>= 0`). Only the highest-response pixel within this radius\nis kept: reduce when corners are packed closer than `2·nms_radius`\npixels, increase to suppress near-duplicates on blurry images.",
+          "description": "Non-maximum-suppression half-radius, in working-resolution pixels\n(integer `>= 0`). Only the highest-response pixel within this radius\nis kept: reduce when corners are packed closer than `2·nms_radius`\npixels, increase to suppress near-duplicates on blurry images. `0`\nturns suppression off and requires `min_cluster_size = 0`.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer",
@@ -426,7 +426,7 @@
     },
     "DetectorConfig": {
       "additionalProperties": false,
-      "description": "High-level detection configuration.\n\nBuild one with `DetectorConfig::chess`,\n`DetectorConfig::chess_multiscale`, `DetectorConfig::radon`, or\n`DetectorConfig::radon_multiscale` and tweak only the fields you need.\nThe detector translates this into the low-level `ChessParams` /\n`RadonDetectorParams` consumed by `chess-corners-core` at the detection\nboundary.\n\n# Common knobs\n\nThese fields are the primary surface for most callers:\n\n- `strategy` — choose ChESS or Radon and\n  configure its parameters.\n- `threshold` — control how many corners are\n  returned: lower → more candidates, higher → fewer and stronger. ChESS\n  reads it as an absolute response floor; Radon as a fraction of the\n  per-frame maximum.\n- `multiscale` — enable coarse-to-fine\n  pyramid detection (`Pyramid`) or keep it off (`SingleScale`).\n- `upscale` — pre-pipeline integer bilinear\n  upscaling for low-resolution inputs where corners have fewer than 5 px\n  of ring support. `Disabled` by default.\n- `refiner` — an optional image refiner that\n  improves on the detector's own subpixel localizer. `None` by default.\n- `orientation_method` — how corner\n  axis orientations are estimated when building descriptors.\n- `uncertainty` — whether each corner\n  reports a position covariance, and the image noise level behind it.\n\n# Advanced tuning\n\n- `detection` — shared NMS / clustering\n  thresholds applied by both strategies. See `DetectionParams`.\n- `merge_radius` — duplicate-suppression\n  radius across pyramid levels. See the field docs below.\n\n# Deserialization\n\nAn omitted key takes its default, so `{}` is the default config. An\nunknown key is an error that names it, at every level of the tree.",
+      "description": "ChESS corner detector configuration. An omitted key has the value of the single-scale ChESS preset; in particular an omitted `refiner` is none.",
       "properties": {
         "detection": {
           "$ref": "#/$defs/DetectionParams",
@@ -438,7 +438,7 @@
         },
         "merge_radius": {
           "default": 3.0,
-          "description": "Advanced tuning. Merge radius for cross-level and cross-seed\nduplicate suppression, in base-image pixels (`>= 0`, default `3.0`).\nAfter coarse-level seeds are refined into the base image, any two\nrefined positions within this radius are merged into one corner:\nincrease if you see duplicates of the same physical corner, decrease\nif distinct corners closer than `2·merge_radius` pixels get merged.",
+          "description": "Advanced tuning. Merge radius for cross-level and cross-seed\nduplicate suppression, in pixels of the input image, also under\n`upscale` (`>= 0`, default `3.0`). Any two final positions within this\nradius are merged into one corner: increase if you see duplicates of\nthe same physical corner, decrease if distinct corners get merged.\nBoards with squares of about 3 px need a radius of half a square.\n`0` turns merging off.",
           "format": "float",
           "minimum": 0.0,
           "type": "number",
@@ -471,7 +471,7 @@
             }
           ],
           "default": null,
-          "description": "Image-refinement stage, or `None` (the default) to keep the\ndetector's own subpixel localizer: ChESS's center of mass, Radon's\npeak fit. See `ImageRefiner` for where a refiner starts on each\ndetector and what it does with a corner it cannot refine."
+          "description": "Image-refinement stage, or `null` (the default) to keep the detector's own subpixel localizer: ChESS's center of mass, Radon's peak fit."
         },
         "strategy": {
           "$ref": "#/$defs/DetectionStrategy",
@@ -500,7 +500,7 @@
         "upscale": {
           "$ref": "#/$defs/UpscaleConfig",
           "default": "disabled",
-          "description": "Pre-pipeline integer bilinear upscaling for low-resolution inputs.\n`Disabled` skips the stage; `Fixed(k)` upscales by the unitless\nfactor `k` in `{2, 3, 4}`. Output coordinates stay in input pixels."
+          "description": "Pre-pipeline integer bilinear upscaling for low-resolution inputs.\n`Disabled` skips the stage; `Fixed(k)` upscales by the unitless\nfactor `k` in `{2, 3, 4}`. Output coordinates stay in input pixels,\nand `refiner`, when set, fits the input's own pixels."
         }
       },
       "type": "object"
@@ -534,7 +534,7 @@
       "type": "string"
     },
     "ImageRefiner": {
-      "description": "The optional image-refinement stage\n(`DetectorConfig::refiner`).\n\nEach detector first places its corners with its own subpixel localizer on\nits response map: ChESS with the center of mass\n(`ChessConfig::center_of_mass`),\nRadon with the peak fit (`RadonConfig::peak_fit`).\nAn image refiner reads only the input image around each corner, so every\nvariant works with both detectors. Where it starts and what happens when\nit cannot refine a corner follow the detector:\n\n- **ChESS**: the refiner replaces the center of mass. It starts from the\n  integer response peak, and a corner it rejects is dropped.\n- **Radon**: the refiner runs on top of the peak fit. It starts from the\n  peak-fit position, and a corner it does not refine to convergence keeps\n  its peak-fit position. No corner is dropped.\n\nUnder `Uncertainty::Propagated` a\ncorner's position covariance comes from whichever localizer produced its\nfinal position.",
+      "description": "The optional image-refinement stage\n(`DetectorConfig::refiner`).\n\nEach detector first places its corners with its own subpixel localizer on\nits response map: ChESS with the center of mass\n(`ChessConfig::center_of_mass`),\nRadon with the peak fit (`RadonConfig::peak_fit`).\nAn image refiner reads only the input image around each corner, so every\nvariant works with both detectors. Where it starts and what happens when\nit cannot refine a corner follow the detector:\n\n- **ChESS**: the refiner replaces the center of mass. It starts from the\n  integer response peak, and a corner it rejects is dropped unless\n  `ChessConfig::on_refiner_reject`\n  keeps it.\n- **Radon**: the refiner runs on top of the peak fit. It starts from the\n  peak-fit position, and a corner it does not refine to convergence keeps\n  its peak-fit position. No corner is dropped.\n\nUnder `Uncertainty::Propagated` a\ncorner's position covariance comes from whichever localizer produced its\nfinal position.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -624,14 +624,14 @@
                   "type": "integer"
                 },
                 "min_size": {
-                  "description": "Minimum short-edge length of a pyramid level, in pixels. The\npyramid stops once the next level would fall below this size.",
+                  "description": "Minimum short-edge length of a pyramid level, in pixels. The\npyramid stops once the next level would fall below this size.\nAn image with no room for a second level is detected at full\nresolution, as under `SingleScale`.",
                   "format": "uint",
                   "minimum": 0,
                   "type": "integer",
                   "x-unit": "px"
                 },
                 "refinement_radius": {
-                  "description": "ROI half-radius at the coarse level used to refine each seed\ninto the base image, in coarse-level pixels (integer `>= 0`).",
+                  "description": "ROI half-radius at the coarse level used to refine each seed\ninto the base image, in coarse-level pixels (integer `>= 0`).\nSmall values are raised to keep a few base-image pixels of search\naround the seed.",
                   "format": "uint32",
                   "minimum": 0,
                   "type": "integer",
@@ -680,7 +680,7 @@
       ]
     },
     "OnRefinerReject": {
-      "description": "What a ChESS detection does with a corner the image refiner rejects (see\n`ChessConfig::on_refiner_reject`).\n\nThe image refiner rejects a peak whose patch it cannot fit — not a clear\nsaddle, a fit that leaves its window, a seed too close to the border. On\na clean board those are rare; on a cluttered or blurred one they include\nreal corners the center of mass localizes. The Radon detector always\nkeeps such a corner at its peak-fit position.",
+      "description": "What a ChESS detection does with a corner the image refiner rejects or\ndoes not converge on (see `ChessConfig::on_refiner_reject`).\n\nThe image refiner rejects a peak whose patch it cannot fit — not a clear\nsaddle, a fit that leaves its window, a seed too close to the border. It\ndoes not converge on a peak whose re-centred fit does not settle; that\ncorner gets the less accurate integer-grid fit, without a position\ncovariance. On a clean board both are rare; on a cluttered or blurred one\nthey include real corners the center of mass localizes. The Radon\ndetector always keeps such a corner at its peak-fit position.",
       "enum": [
         "drop",
         "keep_center_of_mass"
@@ -688,12 +688,12 @@
       "oneOf": [
         {
           "const": "drop",
-          "description": "Drop the corner: every reported corner was localized by the image\nrefiner.",
+          "description": "Drop a rejected corner and keep a non-converged one at its\ninteger-grid fit: every reported corner was localized by the image\nrefiner.",
           "type": "string"
         },
         {
           "const": "keep_center_of_mass",
-          "description": "Keep the corner at the ChESS center-of-mass position (with that\nlocalizer's position covariance). The corners the image refiner\naccepts are unchanged, so a single-scale detection returns the `Drop`\noutput plus these corners. Under a pyramid the coarse seeds follow\nthe same rule, so a seed kept at the coarse level can also yield a\ncorner the image refiner localizes at the base level.",
+          "description": "Give the corner its ChESS center-of-mass position (with that\nlocalizer's position covariance); a corner the center of mass cannot\nlocalize either is treated as under `Drop`. The corners the image\nrefiner converges on are unchanged, so a single-scale detection\nreturns the `Drop` corners, with the non-converged ones moved to their\ncenter-of-mass position, plus the rejected corners the center of mass\nlocalizes. Under a pyramid the\ncoarse seeds follow the same rule, so a moved or kept coarse seed\nalso moves or adds the base-level window the image refiner then\nlocalizes corners in.",
           "type": "string"
         }
       ],
@@ -713,7 +713,7 @@
         },
         {
           "const": "disk_fit",
-          "description": "Full-disk crossing-line estimator. Samples all image pixels in a\ndisk around the corner center and fits two possibly non-orthogonal\naxes from the resulting gradient field. When local evidence is\nweak or the ring fit already indicates a clean orthogonal corner,\nfalls back to `RingFit` output transparently.\n\nUse this when standard chessboards are imaged under strong\nprojective warp (axis separation far from 90°). It has higher\nper-corner cost than `RingFit`; the lazy gate keeps the full disk\nfit off clean orthogonal corners.\n\nOutput axes use the same canonical convention as `RingFit`\n— see the type-level doc comment above and\n`CornerDescriptor`. When the disk fit is used, each axis\nreports its residual-scaled least-squares standard error over the\ndisk pixels; a ring-fit fallback reports the ring fit's, at least\n10° when the two fits disagree.",
+          "description": "Full-disk crossing-line estimator. Samples all image pixels in a\ndisk around the corner center and fits two possibly non-orthogonal\naxes from the resulting gradient field. When local evidence is\nweak or the ring fit already indicates a clean orthogonal corner,\nfalls back to `RingFit` output transparently.\n\nUse this when standard chessboards are imaged under strong\nprojective warp (axis separation far from 90°). It has higher\nper-corner cost than `RingFit`; the lazy gate keeps the full disk\nfit off clean orthogonal corners.\n\n`describe_corners`, and so the detector, runs it on at most 80\ncorners per image. When there are more, the 80 with the highest\nresponse get it and the others get `RingFit`.\n\nOutput axes use the same canonical convention as `RingFit`\n— see the type-level doc comment above and\n`CornerDescriptor`. When the disk fit is used, each axis\nreports its residual-scaled least-squares standard error over the\ndisk pixels; a ring-fit fallback reports the ring fit's, at least\n10° when the two fits disagree.",
           "type": "string"
         }
       ],
@@ -803,8 +803,9 @@
         },
         "radius": {
           "default": 2,
-          "description": "Half-size of the image patch used for the surface fit, in image\npixels (integer `>= 1`; the patch is `(2·radius+1)²`). Default `2`\n(5×5 patch).\n\nAdvanced tuning.",
+          "description": "Half-size of the image patch used for the surface fit, in image\npixels (integer in `1..=255`; the patch is `(2·radius+1)²`). Default\n`2` (5×5 patch).\n\nAdvanced tuning.",
           "format": "int32",
+          "maximum": 255,
           "minimum": 1,
           "type": "integer",
           "x-unit": "px"
@@ -903,7 +904,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Image noise propagated through the localizer to first order, plus\nthe localizer's systematic-error model (from the corner's offset to\nthe localizer's fit window and the width of its edges). `noise` is\nthe image noise level that expresses the propagated part in px².\n\nEvery localizer reports a covariance. None is reported on upscaled\ninput (`DetectorConfig::upscale`):\ninterpolation correlates the noise of neighbouring pixels.\n\nThe systematic part includes a per-localizer floor measured on real\ncalibration images (about 0.05 px per axis for the saddle-point fit\nand the Radon peak fit, 0.07 center of mass). On real, well-exposed\nimages this floor is usually the largest part of the covariance, so\nthe reported σ varies little from corner to corner there. Weighting\na calibration by it has not been shown to beat uniform weighting on\nreal data. Errors shared by all corners of an image (defocus,\nlens-model error) are outside it. The floor was fitted on one camera\npair and is likely low for other optics. Within that pair the two\ncameras' own floors differed by up to 2×.",
+          "description": "Image noise propagated through the localizer to first order, plus\nthe localizer's systematic-error model (from the corner's offset to\nthe localizer's fit window and the width of its edges). `noise` is\nthe image noise level that expresses the propagated part in px².\n\nEvery localizer reports a covariance. On upscaled input\n(`DetectorConfig::upscale`) only\nthe image refiner does, because it reads the input's own pixels. A\ncorner placed by the detector's own localizer has none there:\ninterpolation correlates the noise of neighbouring pixels.\n\nThe systematic part includes a per-localizer floor measured on real\ncalibration images (about 0.05 px per axis for the saddle-point fit\nand the Radon peak fit, 0.07 center of mass). On real, well-exposed\nimages this floor is usually the largest part of the covariance, so\nthe reported σ varies little from corner to corner there. Weighting\na calibration by it has not been shown to beat uniform weighting on\nreal data. Errors shared by all corners of an image (defocus,\nlens-model error) are outside it. The floor was fitted on one camera\npair and is likely low for other optics. Within that pair the two\ncameras' own floors differed by up to 2×.",
           "properties": {
             "propagated": {
               "additionalProperties": false,
@@ -996,7 +997,7 @@
         "uncertainty": "off",
         "upscale": "disabled"
       },
-      "description": "ChESS corner front-end configuration for the main detection pass.\n\nDefaults to `default_chess_config`. Override it to run the corner\npass coarse-to-fine (`MultiscaleConfig::Pyramid`) on large frames, or\nto pre-upscale low-resolution board crops (`UpscaleConfig::Fixed`)\nwhose corners would otherwise fall inside the ChESS ring margin —\nthe common failure mode on small ChArUco cutouts. Corner positions are\nalways reported in input-image pixels regardless; an upscaled pass\nreports no position covariance (interpolated pixels carry correlated\nnoise).\n\nThis is the *main* detection pass; the local re-detection of individual\nsuspicious corners runs on separate, internal fixed defaults.\n\nEvery whole-image entry point runs this front-end over the input image\nto produce the corner cloud:\n`CharucoDetector::detect`,\n`CharucoDetector::detect_corners`,\nand the facade's `detect_charuco` / `detect_charuco_best`. The\n`*_with_corners` entry points consume an already-detected\n`&[ChessCorner]` and never read this field."
+      "description": "ChESS corner front-end configuration for the main detection pass.\n\nDefaults to `default_chess_config`. Override it to run the corner\npass coarse-to-fine (`MultiscaleConfig::Pyramid`) on large frames, or\nto pre-upscale low-resolution board crops (`UpscaleConfig::Fixed`)\nwhose corners would otherwise fall inside the ChESS ring margin —\nthe common failure mode on small ChArUco cutouts. Corner positions are\nalways reported in input-image pixels regardless; an upscaled pass\nreports a position covariance only with an image refiner (interpolated\npixels carry correlated noise).\n\nThis is the *main* detection pass; the local re-detection of individual\nsuspicious corners runs on separate, internal fixed defaults.\n\nEvery whole-image entry point runs this front-end over the input image\nto produce the corner cloud:\n`CharucoDetector::detect`,\n`CharucoDetector::detect_corners`,\nand the facade's `detect_charuco` / `detect_charuco_best`. The\n`*_with_corners` entry points consume an already-detected\n`&[ChessCorner]` and never read this field."
     },
     "chessboard": {
       "$ref": "#/$defs/ChessboardParams",

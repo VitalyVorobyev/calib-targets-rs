@@ -17,7 +17,7 @@ pub use params::*;
 pub use print::*;
 
 use calib_targets::detect::DetectError;
-use calib_targets_core::{DetectorConfig, GrayImageView};
+use calib_targets_core::{ChessConfigInput, DetectorConfig, GrayImageView};
 use wasm_bindgen::prelude::*;
 
 // ---------------------------------------------------------------------------
@@ -81,7 +81,7 @@ pub(crate) fn workspace_default_chess_cfg() -> DetectorConfig {
 /// when JS supplies `undefined` / `null`.
 pub(crate) fn resolve_chess_cfg(chess_cfg: JsValue) -> Result<DetectorConfig, JsError> {
     if !chess_cfg.is_undefined() && !chess_cfg.is_null() {
-        from_js(chess_cfg)
+        from_js::<ChessConfigInput>(chess_cfg).map(DetectorConfig::from)
     } else {
         Ok(workspace_default_chess_cfg())
     }
@@ -94,7 +94,7 @@ pub(crate) fn apply_chess_cfg_override(
     chess_cfg: JsValue,
 ) -> Result<(), JsError> {
     if !chess_cfg.is_undefined() && !chess_cfg.is_null() {
-        *dst = from_js(chess_cfg)?;
+        *dst = from_js::<ChessConfigInput>(chess_cfg)?.into();
     }
     Ok(())
 }

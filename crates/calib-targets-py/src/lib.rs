@@ -1,3 +1,4 @@
+use ::calib_targets::core::ChessConfigInput;
 use ::calib_targets::detect::{self as ct_detect, DetectorConfig};
 use ::calib_targets::{charuco, chessboard, marker, printable as ct_printable, puzzleboard};
 use numpy::{PyArrayDyn, PyArrayMethods, PyUntypedArrayMethods};
@@ -203,7 +204,7 @@ pub(crate) fn apply_chess_cfg_override(
     if obj.is_none() {
         return Ok(());
     }
-    *dst = from_py_json(obj, "chess_cfg")?;
+    *dst = from_py_json::<ChessConfigInput>(obj, "chess_cfg")?.into();
     Ok(())
 }
 
@@ -214,7 +215,7 @@ pub(crate) fn chess_cfg_from_py(obj: Option<&Bound<'_, PyAny>>) -> PyResult<Dete
     if obj.is_none() {
         return Ok(ct_detect::default_chess_config());
     }
-    from_py_json(obj, "chess_cfg")
+    from_py_json::<ChessConfigInput>(obj, "chess_cfg").map(DetectorConfig::from)
 }
 
 pub(crate) fn chessboard_params_from_py(

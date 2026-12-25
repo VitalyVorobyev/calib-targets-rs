@@ -290,8 +290,8 @@ pub struct ct_detection_quality_t {
 /// `position_covariance` is valid when `has_position_covariance` is
 /// `CT_TRUE`: the corner detector measured the position's covariance. It is
 /// `CT_FALSE` when the uncertainty tier is off (the default), an upscale stage
-/// is active, or the frame's noise estimate declined (e.g. JPEG input —
-/// supply `ct_chess_config_t::noise_sigma`).
+/// is active without the saddle-point refiner, or the frame's noise estimate
+/// declined (e.g. JPEG input — supply `ct_chess_config_t::noise_sigma`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ct_labeled_corner_t {

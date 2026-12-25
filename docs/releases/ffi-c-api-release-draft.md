@@ -1,9 +1,9 @@
-# calib-targets 0.18.1
+# calib-targets 0.18.2
 
-The WebAssembly package's ChArUco and PuzzleBoard presets take the caller's
-cell size, so a sweep reports target positions in the caller's units. The Rust,
-Python and C APIs and their detection results are unchanged from 0.18.0; see the
-[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0181).
+Corner detection moves to `chess-corners` 2.2, several times faster in the
+Python wheels, the native archives and default Cargo builds. Detection results
+of the default configuration are unchanged; see the
+[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0182--2026-12-25).
 
 ## Native C API archives
 
@@ -18,11 +18,12 @@ The C ABI carries **its own version**, independent of the Rust workspace,
 because it evolves on a different cadence. The archive filename is the ABI
 version, not the workspace version.
 
-## ABI 6.0.4
+## ABI 6.0.5
 
-Workspace 0.18.1 ships the 6.0.4 native ABI, as 0.18.0 did, with no type,
-layout or symbol change since 6.0.0: a caller built against 6.0.0–6.0.3 links
-and runs unchanged. A caller
+Workspace 0.18.2 ships the 6.0.5 native ABI, with no type, layout or symbol
+change since 6.0.0: a caller built against 6.0.0–6.0.4 links and runs
+unchanged. Results change only with the pyramid,
+the upscale stage or the saddle-point refiner. A caller
 built against 5.x or earlier must relink and rebuild every caller-allocated
 array, because several structs differ in size. Older ABI history is in
 [`CHANGELOG.md`](../../CHANGELOG.md) and the

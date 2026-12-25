@@ -51,6 +51,8 @@ pub use image::{
 // orientation knob. Advanced ChESS tuning types are imported from the
 // `chess-corners` crate directly, where they belong — re-exporting the whole
 // upstream surface would freeze it into this crate's semver contract.
+#[doc(hidden)]
+pub use chess::ChessConfigInput;
 pub use chess::{
     default_chess_config, DetectorConfig, ImageRefiner, NoiseLevel, OnRefinerReject,
     OrientationMethod, Uncertainty,

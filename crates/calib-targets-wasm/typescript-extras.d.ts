@@ -339,7 +339,8 @@ export interface LabeledCorner {
   position: Point2;
   /**
    * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage,
+   * detector measured none: uncertainty off (the default), an upscale stage
+   * without an image refiner,
    * a noise estimate that declined (e.g. JPEG — supply a known noise level
    * in `uncertainty`).
    */
@@ -369,7 +370,8 @@ export interface ChessboardCorner {
   position: Point2;
   /**
    * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage,
+   * detector measured none: uncertainty off (the default), an upscale stage
+   * without an image refiner,
    * a noise estimate that declined (e.g. JPEG — supply a known noise level
    * in `uncertainty`).
    */
@@ -409,7 +411,8 @@ export interface CharucoCorner {
   position: Point2;
   /**
    * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage,
+   * detector measured none: uncertainty off (the default), an upscale stage
+   * without an image refiner,
    * a noise estimate that declined (e.g. JPEG — supply a known noise level
    * in `uncertainty`).
    */
@@ -433,7 +436,8 @@ export interface MarkerBoardCorner {
   position: Point2;
   /**
    * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage,
+   * detector measured none: uncertainty off (the default), an upscale stage
+   * without an image refiner,
    * a noise estimate that declined (e.g. JPEG — supply a known noise level
    * in `uncertainty`).
    */
@@ -494,7 +498,8 @@ export interface PuzzleBoardCorner {
   position: Point2;
   /**
    * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage,
+   * detector measured none: uncertainty off (the default), an upscale stage
+   * without an image refiner,
    * a noise estimate that declined (e.g. JPEG — supply a known noise level
    * in `uncertainty`).
    */

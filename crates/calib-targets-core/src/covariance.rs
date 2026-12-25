@@ -17,10 +17,11 @@ use serde::{Deserialize, Serialize};
 ///
 /// A corner's `position_covariance` is `None` when no covariance was measured:
 /// the corner config's `uncertainty` is `Off` (the default — opt in with
-/// `Uncertainty::Propagated`); its `upscale` is active (interpolated pixels
-/// carry correlated noise); the frame's noise estimate declined (typical of
-/// JPEG input — supply the noise level with `NoiseLevel::Known`); or a
-/// saddle-point refinement did not converge for that corner.
+/// `Uncertainty::Propagated`); its `upscale` is active and no image refiner is
+/// set (interpolated pixels carry correlated noise); the frame's noise estimate
+/// declined (typical of JPEG input — supply the noise level with
+/// `NoiseLevel::Known`); or a saddle-point refinement did not converge for that
+/// corner.
 ///
 /// The model assumes white pixel noise in the image the detector ran on. If the
 /// caller resampled or blurred that image first (resizing it, or
