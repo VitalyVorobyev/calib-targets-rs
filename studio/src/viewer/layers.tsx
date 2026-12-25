@@ -8,7 +8,7 @@
 // the design system's verdict colours. The bench CLI's PNG overlays keep their own palette
 // (crates/calib-targets-bench/src/overlay.rs); the studio no longer mirrors it.
 
-import { PointSet, PolylineSet, type PointSetItem, type StageLayer } from "@vitavision/stage2d";
+import { PointSet, PolylineSet, STAGE_HIT_PRIORITY, type PointSetItem, type StageLayer } from "@vitavision/stage2d";
 import { useMemo } from "react";
 
 import type { BaselineCorner, BaselineDiff, TopologicalDiagnosisWire } from "../api/types";
@@ -123,6 +123,9 @@ export function RingsLayer({
     <PointSet
       items={items}
       label="Origin and far corners"
+      // A ring sits exactly on a detected corner: rank it below, so the corner takes the pointer.
+      // At equal rank the stage settles the tie by generated layer id, i.e. by mount order.
+      priority={STAGE_HIT_PRIORITY.point - 1}
       onHoverChange={(id) =>
         onHover(
           id === "origin" ? "origin: corner at (min i, min j)" : id === "far" ? "far: corner at (max i, max j)" : null,
