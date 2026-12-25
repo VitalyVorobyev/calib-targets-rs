@@ -299,7 +299,7 @@ fn pooled(scores: &[&BlurScore]) -> [Option<f64>; 7] {
         }
     }
     [
-        (corners > 0).then(|| estimated as f64 / corners as f64),
+        (corners > 0).then_some(estimated as f64 / corners as f64),
         median(&mut ratio.clone()).map(|m| m - 1.0),
         robust_sd(&ratio),
         median(&mut rel_se),
@@ -679,7 +679,7 @@ pub fn summarize_psf(rows: &[PsfRow]) -> Vec<PsfSummary> {
             Some(PsfSummary {
                 condition: r.condition,
                 truth_kernel: t,
-                coverage: (s.corners > 0).then(|| s.estimates.len() as f64 / s.corners as f64),
+                coverage: (s.corners > 0).then_some(s.estimates.len() as f64 / s.corners as f64),
                 median_kernel,
                 rel_bias,
                 angle_error_deg,

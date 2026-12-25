@@ -21,7 +21,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
 
     steps: &build-steps
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Fetch native smoke test image
         run: git lfs pull --include="testdata/mid.png" --exclude=""
@@ -82,7 +82,7 @@ jobs:
       ARCHIVES: native-ffi-{ubuntu,windows}-latest
 
     steps: &publish-steps
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Download the native archives
         uses: actions/download-artifact@v4

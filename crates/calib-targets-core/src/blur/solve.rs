@@ -235,7 +235,7 @@ pub(super) fn photometric_vif(jtj: &Matrix, re: &Reparam, sigma: [f64; 3]) -> Op
     }
     let v_full = (g.transpose() * re.inverse(jtj, &all)? * g)[(0, 0)];
     let v_cond = (g.transpose() * re.inverse(jtj, &cond)? * g)[(0, 0)];
-    (v_full > 0.0 && v_cond > 0.0).then(|| v_full / v_cond)
+    (v_full > 0.0 && v_cond > 0.0).then_some(v_full / v_cond)
 }
 
 /// Heteroskedasticity-and-autocorrelation-consistent covariance of `θ`:
