@@ -14,7 +14,7 @@ writing a new detector or consuming detection results without the facade.
 
 ```toml
 [dependencies]
-calib-targets-core = "0.18"
+calib-targets-core = "0.19"
 nalgebra = "0.34"
 ```
 

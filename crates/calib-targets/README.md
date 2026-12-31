@@ -201,18 +201,9 @@ Canonical guide: [printable-target book chapter][printable-book].
 
 ## Migrating to the current release
 
-The detector structs and these free functions are now one symmetric surface.
-`CharucoDetector`, `PuzzleBoardDetector` and `MarkerBoardDetector` gained
-`detect(image)`, which runs the ChESS corner pass from the `params.chess` field
-they always carried but never read; their old corner-consuming `detect` is now
-`detect_with_corners`, and `detect_with_diagnostics` is now
-`diagnose_with_corners`, joined by `diagnose(image)`. `MarkerBoardDetector`
-returns `Result<_, MarkerBoardDetectError>` in place of `Option`. Successful
-detections are unchanged, and every break is a compile error rather than a
-silent behaviour change.
-
-See the [Migration Guide][migration] for before/after snippets covering Rust,
-the C ABI, Python and WebAssembly.
+0.19 has no API change, but corners move by a fraction of a pixel: the
+saddle-point refiner now places them. `default_chess_config().without_refiner()`
+brings the previous placement back. See the [Migration Guide][migration].
 
 [migration]: https://vitalyvorobyev.github.io/calib-targets-rs/book/migration.html
 

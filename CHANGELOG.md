@@ -9,6 +9,15 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+## 0.19.0 — 2026-12-31
+
+The saddle-point refiner now places the corners of every target by default.
+Positions move by a fraction of a pixel: clearly more accurate on sharp images,
+slightly less on strongly blurred ChArUco boards. One setting brings the previous
+placement back; see the [0.19.0 migration guide](docs/migrations/0.19.0.md). A
+minor release because results change; no API change. C API results are unchanged,
+and the C ABI stays at 6.0.5.
+
 ### Changed
 
 - **Corners are placed by the saddle-point refiner by default, for every
