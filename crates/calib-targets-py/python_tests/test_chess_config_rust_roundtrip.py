@@ -61,13 +61,10 @@ def test_default_chess_config_accepted_by_rust() -> None:
     via_dict = _core.detect_chessboard(image, chess_cfg=cfg.to_dict())
     via_none = _core.detect_chessboard(image, chess_cfg=None)
 
-    # Both paths use the same DetectorConfig, so corner counts must
-    # agree exactly.
-    if via_dict is None and via_none is None:
-        pytest.skip("default chess_cfg detects nothing on testdata/mid.png")
-    assert via_dict is not None
+    # Both paths use the same DetectorConfig, so the results must agree
+    # exactly, corner positions included.
     assert via_none is not None
-    assert _corner_count(via_dict) == _corner_count(via_none)
+    assert via_dict == via_none
 
 
 def test_custom_threshold_accepted_by_rust() -> None:

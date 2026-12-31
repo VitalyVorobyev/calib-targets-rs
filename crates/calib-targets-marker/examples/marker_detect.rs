@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::{env, fs, path::PathBuf};
 
-use calib_targets_chessboard::{detect_corners, ChessCorner as TargetCorner, DetectorConfig};
+use calib_targets_chessboard::{detect_corners, ChessCorner as TargetCorner};
 use calib_targets_core::io::{self, IoError};
-use calib_targets_core::{GrayImageView, GridAlignment, TargetDetection};
+use calib_targets_core::{default_chess_config, GrayImageView, GridAlignment, TargetDetection};
 use calib_targets_marker::{
     MarkerBoardDetection, MarkerBoardDetector, MarkerBoardParams, MarkerBoardParamsError,
 };
@@ -132,10 +132,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         data: img.as_raw(),
     };
 
-    // The example drives its own corner front-end (a slightly wider NMS radius
-    // than the production default) rather than `MarkerBoardDetector::detect`,
-    // so it feeds `detect_with_corners` the cloud it just built.
-    let corners = detect_corners(&src_view, &make_chess_config());
+    // The example runs the corner front-end itself, rather than through
+    // `MarkerBoardDetector::detect`, so that it can report the raw corners.
+    let corners = detect_corners(&src_view, &default_chess_config());
     info!("raw ChESS corners: {}", corners.len());
 
     let mut report = MarkerBoardDetectReport::new(&cfg, &config_path, corners.clone());
@@ -157,15 +156,4 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("wrote report JSON to {}", output_path.display());
 
     Ok(())
-}
-
-fn make_chess_config() -> DetectorConfig {
-    // chess-corners 1.0 made `threshold` a single absolute floor on the raw
-    // ChESS response (relative thresholding is Radon-only now). 15.0 is the
-    // workspace production default — see
-    // `calib_targets::detect::default_chess_config`. This crate's examples do
-    // not depend on the facade, so the value is restated rather than imported.
-    DetectorConfig::chess()
-        .with_threshold(15.0)
-        .with_detection(|d| d.nms_radius = 2)
 }

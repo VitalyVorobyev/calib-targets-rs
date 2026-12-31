@@ -585,7 +585,7 @@ fn run_psf_condition(c: &PsfCondition) -> PsfRow {
     let image = irradiance.expose(&spec);
     let truth = [lens[0] + BOX_VAR, lens[1], lens[2] + BOX_VAR];
     let run = board
-        .detect(&image, &|cfg| Refiner::CenterOfMass.apply(cfg))
+        .detect(&image, &|cfg| Refiner::SaddlePoint.apply(cfg))
         .ok();
     let blur = run
         .as_ref()

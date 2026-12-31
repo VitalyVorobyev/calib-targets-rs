@@ -62,7 +62,7 @@ fn last_error_string() -> String {
 
 fn default_refiner() -> ct_refiner_config_t {
     ct_refiner_config_t {
-        kind: CT_REFINER_KIND_CENTER_OF_MASS,
+        kind: CT_REFINER_KIND_SADDLE_POINT,
         center_of_mass: ct_center_of_mass_config_t { radius: 2 },
         saddle_point: ct_saddle_point_config_t {
             radius: 2,
@@ -243,7 +243,6 @@ fn shared_chess_config_zero_initialised_uncertainty_is_the_default() {
     assert_eq!(CT_UNCERTAINTY_OFF, 0);
     let converted = convert::convert_chess_config(&default_shared_chess_config()).unwrap();
     assert_eq!(converted.uncertainty, chess_corners::Uncertainty::Off);
-    assert_eq!(converted.refiner, None);
     assert_eq!(converted, calib_targets::detect::default_chess_config());
 }
 
@@ -276,14 +275,20 @@ fn shared_chess_config_converts_uncertainty_settings() {
 }
 
 #[test]
-fn shared_chess_config_converts_the_saddle_point_refiner() {
+fn shared_chess_config_converts_the_refiner_kind() {
     let mut config = default_shared_chess_config();
-    config.params.refiner.kind = CT_REFINER_KIND_SADDLE_POINT;
     let converted = convert::convert_chess_config(&config).unwrap();
     assert!(matches!(
         converted.refiner,
         Some(chess_corners::ImageRefiner::SaddlePoint(_))
     ));
+
+    config.params.refiner.kind = CT_REFINER_KIND_CENTER_OF_MASS;
+    let converted = convert::convert_chess_config(&config).unwrap();
+    assert_eq!(
+        converted,
+        calib_targets::detect::default_chess_config().without_refiner()
+    );
 
     // The retired Förstner tag is no longer a valid refiner.
     config.params.refiner.kind = 2;

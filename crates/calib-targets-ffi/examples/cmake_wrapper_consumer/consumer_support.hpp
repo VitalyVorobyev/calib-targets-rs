@@ -153,7 +153,7 @@ inline bool load_binary_pgm(const char *path, GrayImageBuffer *out) {
 
 inline ct_refiner_config_t default_refiner() {
   ct_refiner_config_t config{};
-  config.kind = CT_REFINER_KIND_CENTER_OF_MASS;
+  config.kind = CT_REFINER_KIND_SADDLE_POINT;
   config.center_of_mass.radius = 2;
   config.saddle_point.radius = 2;
   config.saddle_point.det_margin = 1e-3f;

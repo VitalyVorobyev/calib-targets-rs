@@ -237,9 +237,9 @@ fn default_cell_weight_border_threshold() -> f32 {
 /// from the front end's config `front_end`.
 ///
 /// Re-detection localizes exactly like the front end: the same ChESS ring and
-/// center-of-mass settings and the same image refiner (none by default). Every
-/// corner of a detection then comes from the one localizer the caller chose,
-/// whether the front end found it or re-detection replaced it. A Radon front
+/// center-of-mass settings and the same image refiner. Every corner of a
+/// detection then comes from the one localizer the caller chose, whether the
+/// front end found it or re-detection replaced it. A Radon front
 /// end keeps the ChESS kernel here (Radon's threshold is a per-frame fraction
 /// with no meaning in a small window) but still shares its image refiner.
 ///
@@ -259,10 +259,7 @@ fn default_cell_weight_border_threshold() -> f32 {
 pub(crate) fn redetect_params(front_end: &DetectorConfig) -> DetectorConfig {
     let mut cfg = DetectorConfig::chess()
         .with_threshold(0.0)
-        .with_detection(|d| {
-            d.nms_radius = 2;
-            d.min_cluster_size = 1;
-        })
+        .with_detection(|d| d.min_cluster_size = 1)
         .without_orientation();
     if let DetectionStrategy::Chess(chess) = front_end.strategy {
         cfg.strategy = DetectionStrategy::Chess(chess);
@@ -399,7 +396,6 @@ mod tests {
         // Absolute floor of 0.0 — the paper contract, and what this path has
         // always effectively run at.
         assert_eq!(cfg.threshold, 0.0);
-        assert_eq!(cfg.detection.nms_radius, 2);
         assert_eq!(cfg.detection.min_cluster_size, 1);
         // Orientation is skipped: the re-detection uses only the position,
         // so the per-corner axis fit would be wasted cost.
@@ -409,15 +405,14 @@ mod tests {
             "expected the ChESS strategy, got {:?}",
             cfg.strategy,
         );
-        // The default front end runs ChESS's own center of mass, so
-        // re-detection does too.
-        assert_eq!(cfg.refiner, None);
+        // Re-detection places corners like the default front end.
+        assert_eq!(cfg.refiner, default_chess_config().refiner);
     }
 
     #[test]
     fn redetect_params_localize_like_the_front_end() {
         let front_end = default_chess_config()
-            .with_refiner(chess_corners::ImageRefiner::saddle_point())
+            .without_refiner()
             .with_chess(|c| c.ring = chess_corners::ChessRing::Broad);
         let cfg = redetect_params(&front_end);
         assert_eq!(cfg.refiner, front_end.refiner);

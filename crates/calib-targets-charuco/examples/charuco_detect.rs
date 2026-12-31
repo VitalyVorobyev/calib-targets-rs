@@ -10,8 +10,7 @@ use calib_targets_charuco::{
 use calib_targets_chessboard::ChessCorner as Corner;
 use calib_targets_chessboard::ChessboardParams;
 use calib_targets_core::io::{self, IoError};
-use calib_targets_core::{GrayImageView, GridAlignment, TargetDetection};
-use chess_corners::DetectorConfig;
+use calib_targets_core::{default_chess_config, GrayImageView, GridAlignment, TargetDetection};
 use image::ImageReader;
 use serde::{Deserialize, Serialize};
 
@@ -206,17 +205,9 @@ fn load_image(path: &Path) -> Result<image::GrayImage, Box<dyn std::error::Error
     Ok(ImageReader::open(path)?.decode()?.to_luma8())
 }
 
-/// Run the shared ChESS front-end with this example's config.
-///
-/// chess-corners 1.0 made `threshold` a single absolute floor on the raw ChESS
-/// response (relative thresholding is Radon-only now). 15.0 is the workspace
-/// production default — see `calib_targets::detect::default_chess_config`.
-/// This crate's examples do not depend on the facade, so the value is restated
-/// rather than imported.
+/// Run the shared ChESS front-end with the workspace default config.
 fn detect_corners(image: &GrayImageView<'_>) -> Vec<Corner> {
-    let chess_cfg = DetectorConfig::chess()
-        .with_threshold(15.0)
-        .with_detection(|d| d.nms_radius = 2);
+    let chess_cfg = default_chess_config();
     debug!(
         "Running ChESS corner scan with threshold={:?}",
         chess_cfg.threshold

@@ -87,16 +87,6 @@ def load_gray(path: Path) -> np.ndarray:
     return np.asarray(Image.open(path).convert("L"), dtype=np.uint8)
 
 
-def chess_cfg() -> "ct.ChessConfig":
-    """ChESS corner config matching full_stage_timing's `chess_config()`."""
-    # chess-corners 1.0 removed relative thresholding for ChESS; `threshold`
-    # is the workspace default absolute floor, matching full_stage_timing.
-    return ct.ChessConfig(
-        threshold=15.0,
-        detection=ct.DetectionParams(nms_radius=2),
-    )
-
-
 def time_p50_ms(fn: Callable[[], Any], warmup: int, repeats: int) -> float:
     for _ in range(warmup):
         fn()
@@ -150,7 +140,7 @@ def match_count(a: np.ndarray, b: np.ndarray, tol_px: float) -> int:
 
 def ours_chessboard(gray: np.ndarray) -> np.ndarray:
     params = [ct.ChessboardParams(min_corner_strength=0.5)]
-    res = ct.detect_chessboard_best(gray, params, chess_cfg=chess_cfg())
+    res = ct.detect_chessboard_best(gray, params, chess_cfg=ct.ChessConfig())
     if res is None:
         return np.empty((0, 2), dtype=np.float32)
     return np.array([c.position for c in res.corners], dtype=np.float32)
@@ -237,7 +227,7 @@ def ours_charuco(gray: np.ndarray):
         min_marker_inliers=12,
     )
     try:
-        res = ct.detect_charuco(gray, chess_cfg=chess_cfg(), params=params)
+        res = ct.detect_charuco(gray, chess_cfg=ct.ChessConfig(), params=params)
     except RuntimeError:
         return np.empty((0, 2), dtype=np.float32), 0, []
     corners = np.array([c.position for c in res.corners], dtype=np.float32)

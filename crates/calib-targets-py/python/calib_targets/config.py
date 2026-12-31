@@ -195,12 +195,12 @@ class UpscaleConfig:
 class ImageRefiner:
     """The optional image-refinement stage (``ChessConfig.refiner``).
 
-    Mirrors ``chess_corners::ImageRefiner``. The ChESS detector places each
-    corner with its own center of mass of the response
-    (``ChessStrategyConfig.center_of_mass``); an image refiner instead fits the
-    corner on the input image. It starts from the integer response peak and
-    drops a corner it rejects. ``ChessConfig.refiner = None`` (the default)
-    keeps the center of mass.
+    Mirrors ``chess_corners::ImageRefiner``. The saddle-point refiner, the
+    default with radius 2, fits each corner on the input image, starting from
+    the integer response peak. What happens to a corner it rejects is
+    ``ChessStrategyConfig.on_refiner_reject``. ``ChessConfig.refiner = None``
+    leaves the refiner out: the ChESS detector then places each corner with its
+    own center of mass of the response (``ChessStrategyConfig.center_of_mass``).
 
     .. code-block:: python
 
@@ -617,7 +617,9 @@ class ChessConfig:
     Defaults match
     ``calib_targets::detect::default_chess_config()`` — a single-scale
     ChESS strategy with an absolute threshold of ``15.0``, no upscaling,
-    ring-fit orientation, and a 3.0-pixel merge radius. The threshold is
+    ring-fit orientation, a 3.0-pixel merge radius, and the saddle-point
+    refiner with radius 2, which keeps the center-of-mass position of a corner
+    it rejects. The threshold is
     a small noise floor that keeps the topological pipeline from drowning
     in weak responses (chosen by sweeping the public testdata regression
     set; see ``crates/calib-targets/examples/threshold_sweep.rs``).
@@ -654,8 +656,9 @@ class ChessConfig:
         # Pre-pipeline upscale for tiny markers:
         cfg = ChessConfig(upscale=UpscaleConfig.fixed(2))
 
-        # Saddle-point image refiner instead of the center of mass:
-        cfg = ChessConfig(refiner=ImageRefiner.saddle_point())
+        # Center of mass instead of the saddle-point image refiner (strongly
+        # blurred ChArUco boards):
+        cfg = ChessConfig(refiner=None)
 
         # Report each corner's position covariance (off by default), with the
         # noise estimated per image or a known sensor noise in gray levels:
@@ -674,9 +677,10 @@ class ChessConfig:
     #: ``Option<OrientationMethod>``); every descriptor then carries no axes.
     orientation_method: str | None = OrientationMethod.RING_FIT
     merge_radius: float = 3.0
-    #: Image-refinement stage, or ``None`` (the default) to keep the ChESS
-    #: center of mass.
-    refiner: ImageRefiner | None = None
+    #: Image-refinement stage: the saddle-point refiner by default, or
+    #: ``None`` for the ChESS center of mass. :meth:`from_dict` reads an
+    #: absent key as ``None``, as Rust does.
+    refiner: ImageRefiner | None = field(default_factory=ImageRefiner.saddle_point)
     #: Which position uncertainty each corner reports — an
     #: :class:`Uncertainty` value. Off by default.
     uncertainty: Uncertainty = field(default_factory=Uncertainty.off)

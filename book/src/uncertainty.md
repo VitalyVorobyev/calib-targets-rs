@@ -149,33 +149,33 @@ reported covariances (mean form); **local σ̂₀²** is the detection's own
 
 | Family | Refiner | Detected | Recall | RMSE (px) median / worst | σ̂₀² truth | Local σ̂₀² |
 |---|---|---|---|---|---|---|
-| Chessboard | CenterOfMass (default) | 80 / 80 | 1.00 | 0.079 / 0.207 | 0.26 | 0.16 |
-| Chessboard | SaddlePoint | 80 / 80 | 1.00 | 0.020 / 0.051 | 0.07 | 0.11 |
-| ChArUco | CenterOfMass | 56 / 80 | 0.65 | 0.122 / 0.349 | 0.60 | 0.58 |
-| ChArUco | SaddlePoint | 56 / 80 | 0.65 | 0.027 / 0.320 | 0.11 | 0.18 |
-| PuzzleBoard | CenterOfMass | 58 / 80 | 0.72 | 0.282 / 0.507 | 3.79 | 1.69 |
-| PuzzleBoard | SaddlePoint | 61 / 80 | 0.76 | 0.057 / 0.391 | 0.42 | 0.38 |
+| Chessboard | SaddlePoint (default) | 80 / 80 | 1.00 | 0.020 / 0.051 | 0.07 | 0.11 |
+| Chessboard | CenterOfMass | 80 / 80 | 1.00 | 0.079 / 0.207 | 0.26 | 0.16 |
+| ChArUco | SaddlePoint (default) | 78 / 80 | 0.89 | 0.028 / 0.749 | 0.11 | 0.18 |
+| ChArUco | CenterOfMass | 78 / 80 | 0.88 | 0.138 / 0.749 | 0.68 | 0.67 |
+| PuzzleBoard | SaddlePoint (default) | 61 / 80 | 0.76 | 0.057 / 0.386 | 0.42 | 0.38 |
+| PuzzleBoard | CenterOfMass | 56 / 80 | 0.70 | 0.279 / 0.507 | 3.61 | 1.66 |
+| Marker board | SaddlePoint (default) | 48 / 80 | 0.60 | 0.018 / 0.049 | 0.06 | 0.19 |
 | Marker board | CenterOfMass | 48 / 80 | 0.60 | 0.075 / 0.209 | 0.25 | 0.19 |
-| Marker board | SaddlePoint | 48 / 80 | 0.60 | 0.018 / 0.049 | 0.06 | 0.19 |
 
-**SaddlePoint** is the opt-in image refiner as you get it on the default
-config: a corner the saddle-point fit rejects keeps its center-of-mass
-position.
+**SaddlePoint** is the image refiner of the default config: it fits a quadratic
+surface to the 5 × 5 pixels around each corner, and a corner the fit rejects
+keeps its center-of-mass position. **CenterOfMass** is the same config without
+the refiner.
 
 What the table shows:
 
-- **On these renders SaddlePoint's median error is three to five times lower**
-  than the default CenterOfMass on every family, and its covariances are
-  conservative (σ̂₀² < 1). Its worst case is not always lower: on ChArUco and
-  PuzzleBoard the corners the fit rejects keep the center of mass's error.
-  Real images do not show a gap of this size; see
-  [below](#measured-on-real-calibrations).
+- **On these renders SaddlePoint's median error is four to five times lower**
+  than CenterOfMass's on every family, and its covariances are conservative
+  (σ̂₀² < 1). Its worst case is not always lower: on ChArUco and PuzzleBoard the
+  corners the fit rejects keep the center of mass's error. Real images show a
+  smaller gap; see [below](#measured-on-real-calibrations).
 - **CenterOfMass is biased by PuzzleBoard edge dots** next to each corner
   (≈ 0.3 px, σ̂₀² ≈ 4) and, on sharp boards rotated a few degrees, by the
   rotation itself (up to 0.2 px, σ̂₀² ≈ 1.8, close to the 1.6 the chess-corners
   book reports).
 - **The local σ̂₀² follows the truth** across conditions (rank correlation
-  0.5–0.9 per family and refiner), within the two limits above.
+  0.6–0.9 per family and refiner), within the two limits above.
 - **Recall** is lower where the board's identification needs resolution the
   image does not have: 8 px cells for marker boards and PuzzleBoards, strong blur
   at 24 px for ChArUco. The refiner changes which corners are found as well as
@@ -192,35 +192,30 @@ Every condition of every family has zero wrong labels.
 
 Reproduce with
 `cargo run -p calib-targets-bench --release --bin bench -- accuracy` (full grid,
-a few seconds) or `-- accuracy --quick`.
+several minutes) or `-- accuracy --quick`.
 
 ## Measured on real calibrations
 
 Synthetic renders are ideal: perfect squares, Gaussian blur, white noise. They
 favour a model-based localizer, so the choice of default was checked on real
-calibration images instead. The comparison is paired, on the same labelled
+calibration images as well. The comparison is paired, on the same labelled
 corners of the same images, with only the localizer changed. The judge is
-geometry, since there is no ground truth:
+geometry, since there is no ground truth: the **held-out reprojection error**,
+at corners that took no part in the calibration or in the pose of their view.
+It was measured over several real chessboard, ChArUco and PuzzleBoard sets.
 
-- the **held-out reprojection error**: calibrate on the other views, then
-  predict a view the calibration never saw;
-- the **homography residual** of that view's corners after the lens is
-  undistorted.
-
-Both are measured over several real chessboard and ChArUco sets.
-
-- **Sharp chessboards: the saddle-point refiner helps.** It lowers the held-out
-  error on every chessboard set, typically by a few hundredths to a tenth of a
-  pixel.
-- **Blurred corners and small-cell ChArUco: it does not.** On strongly blurred
-  corners, and on ChArUco boards whose markers sit close to the corners relative
-  to the blur, it is no better than the center of mass, and sometimes worse.
+- **Sharp images: the saddle-point refiner is clearly better**, for chessboards,
+  ChArUco boards and PuzzleBoards alike. That is why it is the default.
+- **Blurred images: the gain shrinks.** It is small on blurred PuzzleBoards, and
+  on strongly blurred ChArUco boards, whose markers sit close to the corners
+  relative to the blur, the center of mass is slightly better.
   A larger fit window helps some sets and hurts others, and no rule tried
   (blur-scaled or chosen per image) was better everywhere.
-- **So CenterOfMass stays the default.** Enable SaddlePoint
-  (`with_refiner(ImageRefiner::saddle_point())`,
-  `ChessConfig(refiner=ImageRefiner.saddle_point())`) for sharp images, and
-  check the held-out error of your own calibration before keeping it.
+- **To go back to the center of mass**, drop the refiner:
+  `default_chess_config().without_refiner()` in Rust,
+  `ChessConfig(refiner=None)` in Python, `refiner: null` in JSON and JavaScript,
+  `CT_REFINER_KIND_CENTER_OF_MASS` in C. Check the held-out error of your own
+  calibration before keeping it.
 - **The covariance does not rank real corners usefully.** σ is close to
   constant across corners, and the center-of-mass σ tends to be largest where
   the geometry agrees best. Keep it as a frame-level report (see

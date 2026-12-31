@@ -1005,7 +1005,14 @@
         "merge_radius": 3.0,
         "multiscale": "single_scale",
         "orientation_method": "ring_fit",
-        "refiner": null,
+        "refiner": {
+          "saddle_point": {
+            "det_margin": 0.001,
+            "max_offset": 1.5,
+            "min_abs_det": 0.0001,
+            "radius": 2
+          }
+        },
         "strategy": {
           "chess": {
             "center_of_mass": {
