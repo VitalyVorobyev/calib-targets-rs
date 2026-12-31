@@ -36,6 +36,14 @@ call `calib_targets::detect::detect_corners(&gray_view(&img), &custom_chess_conf
 directly and pass the resulting corner cloud into
 `calib_targets::chessboard::ChessboardDetector::new(params)?.detect(&corners)`.
 
+The corner config also decides where each corner is placed. The default fits
+the image around it (the saddle-point refiner, radius 2) and falls back to
+ChESS's own center of mass where the fit is rejected. On strongly blurred
+ChArUco boards the center of mass alone is slightly more accurate:
+`default_chess_config().without_refiner()`. The
+[measurements](uncertainty.md#measured-accuracy-synthetic) are in the
+uncertainty chapter.
+
 For ChArUco, `CharucoParams.chessboard` is a `ChessboardParams`: a stable
 core of four fields plus an opt-in `advanced` block (see the per-parameter
 reference below). Board sampling scale is controlled separately by
@@ -96,6 +104,7 @@ PuzzleBoard `decode.*` knobs sit on their own config structs.
 | Scene has multiple chessboard components | use `detect_chessboard_all` (cap with `max_components`) |
 | Fast perspective / wide-angle lens | `edge_axis_tol_deg` ↑, `geometry_check_local_h_tol_rel` ↑ |
 | Corners falsely labelled (wrong `(i, j)`) | **Do not tune** — file a bug. precision contract forbids this. |
+| Corners a fraction of a pixel off on strongly blurred ChArUco | `chess.refiner` = none (`default_chess_config().without_refiner()`) |
 | `NoMarkers` on blurry ChArUco | more pixels per square (`chess.upscale`), check `inset_frac` |
 | `AlignmentFailed` (low inlier count) | `min_marker_inliers` ↓ |
 | `DecodeFailed` on PuzzleBoard | `decode.min_bit_confidence` ↓, `decode.max_bit_error_rate` ↑ |

@@ -166,7 +166,7 @@ static ct_optional_f32_t ct_native_none_f32(void) {
 static ct_refiner_config_t ct_native_default_refiner(void) {
   ct_refiner_config_t config;
   memset(&config, 0, sizeof(config));
-  config.kind = CT_REFINER_KIND_CENTER_OF_MASS;
+  config.kind = CT_REFINER_KIND_SADDLE_POINT;
   config.center_of_mass.radius = 2;
   config.saddle_point.radius = 2;
   config.saddle_point.det_margin = 1e-3f;

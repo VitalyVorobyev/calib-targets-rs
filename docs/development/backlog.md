@@ -28,7 +28,6 @@ here.
 | [B-16](#b-16) | Dead code, dead features, forwarding modules | P3 | S | semver |
 | [B-17](#b-17) | `#[non_exhaustive]` + constructor convention gaps | P3 | S | semver |
 | [B-18](#b-18) | The accuracy suite does not test covariance calibration | P3 | M | none |
-| [B-19](#b-19) | Upstream `chess-corners` findings from the real-data localizer study | P3 | S | none |
 | [B-20](#b-20) | Hand-maintained mirrors next to the generated schemas | P2 | M | internal-safe |
 | [B-21](#b-21) | Two parallel recovery engines | P2 | L | internal-safe |
 | [B-22](#b-22) | Overlay renderer sprawl | P3 | M | none |
@@ -37,6 +36,7 @@ here.
 | [B-26](#b-26) | PuzzlePole lives in the PuzzleBoard crate | P3 | M | semver |
 | [B-27](#b-27) | Photometric blur API is Rust-only in places | P2 | M | additive |
 | [B-28](#b-28) | Photometric fit: pass-2 trigger and outer-solver smoothness | P3 | M | none |
+| [B-29](#b-29) | Move to `chess-corners` 3.0: settings and the covariance go away | P2 | L | semver |
 
 ---
 
@@ -193,23 +193,6 @@ constructor.
 - **Fix.** A coverage band and a two-sided σ̂₀² band per family × refiner;
   count correctly labelled corners beyond the match radius as their own metric.
 
-## <a id="b-19"></a>B-19 · Upstream `chess-corners` findings from the real-data localizer study
-**Sev P3 · Effort S · API none**
-
-Filed upstream as
-[chess-corners-rs#135](https://github.com/VitalyVorobyev/chess-corners-rs/issues/135),
-[#136](https://github.com/VitalyVorobyev/chess-corners-rs/issues/136) and
-[#137](https://github.com/VitalyVorobyev/chess-corners-rs/issues/137); delete
-this item when they are resolved.
-- **The center-of-mass covariance ranks real corners backwards.** On most real
-  sets its σ correlates *negatively* with the held-out residual.
-- **A saddle-point fit that does not converge is still accepted.** It sits at
-  an integer-grid position and is not handed to the `KeepCenterOfMass`
-  fallback.
-- **The `edge_width` estimate saturates on blurred corners.** It compresses a
-  wide range of measured edge blur into a narrow one, so an adaptive window
-  driven by it would barely adapt.
-
 ## <a id="b-20"></a>B-20 · Hand-maintained mirrors next to the generated schemas
 **Sev P2 · Effort M · API internal-safe**
 
@@ -286,3 +269,37 @@ this item when they are resolved.
   residual smooth in `Σ`, `f64` end to end, and require `fixed_ac` when the
   radiometry is non-linear; size the patch margin in units of `σ`.
 
+## <a id="b-29"></a>B-29 · Move to `chess-corners` 3.0: settings and the covariance go away
+**Sev P2 · Effort L · API semver (Rust/Python/TS), C ABI major**
+
+- **Problem.** `chess-corners` will deprecate the settings below in a 2.x release
+  and remove them in 3.0. Our wire format is its `DetectorConfig`, whose serde
+  rejects unknown keys, so a config saved today will not load after the move.
+  It keeps `threshold`, `upscale`, the presets, the refiner on or off with its
+  radius, `on_refiner_reject`, both orientation methods and, for now,
+  `min_cluster_size`.
+
+| Going away | Exposed here |
+|---|---|
+| Radon detector, both presets, all settings (planned) | WASM `RadonConfig`, `PeakFitMode` and the `radon` strategy; the config schemas; `redetect_params` handles a Radon front end. Python rejects it, C has no field for it. |
+| `ChessRing::Broad` | C `ct_chess_params_t.use_radius10`; Python and WASM `ChessRing`; schemas |
+| `nms_radius` | C `ct_chess_params_t.nms_radius`; Python and WASM `DetectionParams`; schemas. The PuzzleBoard tests set 3. |
+| `merge_radius` | C `ct_coarse_to_fine_params_t.merge_radius`; Python and WASM `ChessConfig`; schemas |
+| Pyramid level count, `min_size`, `refinement_radius` | C `ct_pyramid_params_t` and `ct_coarse_to_fine_params_t.refinement_radius`; Python `MultiscaleConfig`; WASM `MultiscaleConfig`; schemas; rustdoc of the params' `chess` field |
+| Saddle point `max_offset`, `det_margin`, `min_abs_det` | C `ct_saddle_point_config_t`; Python and WASM `SaddlePointConfig`; schemas |
+| `center_of_mass.radius` | C `ct_center_of_mass_config_t`; Python and WASM `CenterOfMassConfig`; schemas |
+| Position covariance (`uncertainty`, noise level) | Rust: the `Uncertainty` / `NoiseLevel` re-exports, `PositionCovariance` on `ChessCorner` and `LabeledCorner`, the σ and σ̂₀² fields of `DetectionQuality`, the noise level of ChArUco re-detection. C: `ct_chess_config_t.noise_sigma` / `uncertainty`, `position_covariance` on the corner structs, `ct_detection_quality_t`. Python `Uncertainty` and result fields; WASM types; schemas; the studio's and demo's ellipse layers; the accuracy suite's σ̂₀² columns and bounds; the book's uncertainty chapter. |
+
+- **Fix.**
+  1. At the deprecating 2.x: stop setting these in our code, tests, examples and
+     docs, and deprecate our own names for them.
+  2. Before 3.0, decide what a saved config with a removed key does: a clear
+     error naming the key, as Python gives for the keys moved in 2.0, rather than
+     serde's "unknown field". `ChessConfigInput` is the one place that reads it.
+  3. At 3.0: remove the fields from `ChessConfigInput`, the bindings, the schemas
+     and the studio and demo forms; write the migration guide.
+  4. C: every row but Radon removes a struct field, so do them in one major ABI
+     bump.
+  5. The photometric refiner fills `position_covariance` from its own fit
+     (`calib_targets::blur`). Decide whether the field stays for it alone, and
+     keep the local residual of `DetectionQuality`, which needs no covariance.

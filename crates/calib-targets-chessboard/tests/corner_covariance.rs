@@ -14,9 +14,7 @@ use calib_targets_chessboard::{
     detect_corner_frame, detect_corners, ChessCorner, ChessboardDetector, ChessboardParams,
     PositionCovariance,
 };
-use chess_corners::{
-    Detector, DetectorConfig, ImageRefiner, NoiseLevel, Uncertainty, UpscaleConfig,
-};
+use chess_corners::{Detector, DetectorConfig, NoiseLevel, Uncertainty, UpscaleConfig};
 
 /// The workspace default with the covariance switched on, the noise level
 /// estimated from each image.
@@ -130,10 +128,11 @@ fn frame_reports_the_noise_level_its_covariances_used() {
         .iter()
         .all(|c| c.position_covariance.is_none()));
 
-    // Upscaling correlates the noise of interpolated pixels: no covariance.
+    // Upscaling correlates the noise of interpolated pixels, which the center
+    // of mass reads: no covariance.
     let mut up = propagated();
     up.upscale = UpscaleConfig::fixed(2);
-    let frame = detect_corner_frame(&view, &up);
+    let frame = detect_corner_frame(&view, &up.without_refiner());
     assert_eq!(frame.noise_sigma, None);
     assert!(!frame.corners.is_empty());
     assert!(frame
@@ -141,8 +140,8 @@ fn frame_reports_the_noise_level_its_covariances_used() {
         .iter()
         .all(|c| c.position_covariance.is_none()));
 
-    // The saddle-point refiner fits the input image, so it does report one.
-    let frame = detect_corner_frame(&view, &up.with_refiner(ImageRefiner::saddle_point()));
+    // The default refiner fits the input image, so it does report one.
+    let frame = detect_corner_frame(&view, &up);
     assert!(frame.noise_sigma.is_some());
     assert!(frame
         .corners

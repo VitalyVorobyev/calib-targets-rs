@@ -75,7 +75,7 @@ match trace_topological(&corners, &ChessboardParams::default()) {
    check image resolution / contrast; override
    `calib_targets::detect::default_chess_config()` with a custom
    `DetectorConfig` if necessary — e.g.
-   `DetectorConfig::chess().with_threshold(8.0)` to drop the noise floor
+   `default_chess_config().with_threshold(8.0)` to drop the noise floor
    below the workspace default of `15.0`. Since chess-corners 1.0 the
    threshold is a plain absolute response floor (`f32`); the `Threshold`
    enum and its relative mode are gone — ChESS reads only an absolute

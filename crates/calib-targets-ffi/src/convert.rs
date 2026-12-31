@@ -244,8 +244,8 @@ pub(crate) fn convert_chess_config(config: &ct_chess_config_t) -> FfiResult<Dete
             c.ring = ring;
             c.center_of_mass = refiner.center_of_mass;
             // As in the workspace default: a corner the saddle-point refiner
-            // rejects keeps its center-of-mass position (inert under the
-            // center of mass).
+            // rejects keeps its center-of-mass position (inert without the
+            // refiner).
             c.on_refiner_reject = OnRefinerReject::KeepCenterOfMass;
         })
         .with_uncertainty(uncertainty);

@@ -188,24 +188,6 @@ fn cards() -> Vec<Card> {
     ]
 }
 
-/// The ChESS configuration used for every card, so the bench's raw corner
-/// counts match the regression suite's.
-///
-/// This was `Threshold::Relative(0.2)` (20% of the per-frame maximum
-/// response) plus an explicit NMS radius. chess-corners 1.0 removed relative
-/// thresholding for the ChESS strategy — `threshold` is now an absolute floor
-/// on the raw response, and only Radon reads it as a fraction. Rather than
-/// invent a per-frame absolute number to imitate the old adaptive cutoff,
-/// this now uses the workspace default (an absolute floor of 15.0), which is
-/// what the chessboard regression harness itself runs and therefore what the
-/// "match the regression suite" intent above actually calls for. Timings are
-/// not comparable across this change, since the accepted corner set differs.
-fn chess_config() -> DetectorConfig {
-    // `nms_radius = 2` restates the upstream default, kept explicit so the
-    // harness does not silently follow a future upstream change.
-    default_chess_config().with_detection(|d| d.nms_radius = 2)
-}
-
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 struct Stat {
     p50_ms: f64,
@@ -659,7 +641,7 @@ fn measure_card(
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
-    let chess_cfg = chess_config();
+    let chess_cfg = default_chess_config();
 
     let mut images = Vec::new();
     for card in cards() {

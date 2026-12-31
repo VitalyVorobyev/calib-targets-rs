@@ -267,8 +267,8 @@ calibration and neither held everywhere:
 - the radius scaled with a measured edge blur;
 - the radius that minimizes the local grid residual.
 
-This is why the center of mass stays the default (see the book's uncertainty
-page).
+The default keeps radius 2, which is clearly better than the center of mass on
+sharp images and slightly worse on strongly blurred ChArUco boards.
 
 **Fix direction.** Make the window respect the scene's structure, not only
 its blur: stop it at the marker border or the nearest strong non-corner

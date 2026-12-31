@@ -559,8 +559,9 @@ export interface SaddlePointConfig {
  * externally tagged union exactly as Rust's `chess_corners::ImageRefiner`
  * serialises, e.g.
  * `{ saddle_point: { radius: 2, det_margin: 1e-3, max_offset: 1.5, min_abs_det: 1e-4 } }`.
- * On ChESS it replaces the center of mass, starts from the integer response
- * peak and drops a corner it rejects.
+ * That one is the workspace default. On ChESS it replaces the center of mass
+ * and starts from the integer response peak; a corner it rejects follows
+ * {@link ChessStrategyConfig.on_refiner_reject}.
  */
 export type ImageRefiner = { saddle_point: SaddlePointConfig };
 
@@ -631,8 +632,9 @@ export interface ChessConfig {
   orientation_method: OrientationMethod | null;
   merge_radius: number;
   /**
-   * Image-refinement stage, or `null` / omitted (the default) to keep the
-   * detector's own localizer (ChESS center of mass, Radon peak fit).
+   * Image-refinement stage, or `null` / omitted to keep the detector's own
+   * localizer (ChESS center of mass, Radon peak fit). `default_chess_config()`
+   * sets the saddle-point refiner.
    */
   refiner?: ImageRefiner | null;
   /** Which position uncertainty each corner reports. Default `"off"`. */

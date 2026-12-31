@@ -26,7 +26,9 @@
 //! image as supplied so the library no longer conflates preprocessing
 //! with detection.
 
-use chess_corners::{DetectionParams, DetectionStrategy, MultiscaleConfig, UpscaleConfig};
+use chess_corners::{
+    DetectionParams, DetectionStrategy, MultiscaleConfig, SaddlePointConfig, UpscaleConfig,
+};
 use serde::{Deserialize, Deserializer};
 
 pub use chess_corners::{
@@ -38,6 +40,12 @@ pub use chess_corners::{
 /// Kept as a named constant so the value has exactly one definition and the
 /// test that guards it against upstream drift can name it.
 const WORKSPACE_CHESS_THRESHOLD: f32 = 15.0;
+
+/// Half-size of the saddle-point refiner's fit window, in pixels (5 × 5).
+///
+/// Set explicitly, so a change of the upstream default does not move the
+/// workspace's corners.
+const WORKSPACE_SADDLE_POINT_RADIUS: i32 = 2;
 
 /// Reasonable default settings for the `chess-corners` ChESS detector.
 ///
@@ -61,23 +69,23 @@ const WORKSPACE_CHESS_THRESHOLD: f32 = 15.0;
 /// the upstream default, and the ChESS response scale did not change in 1.0,
 /// so `15.0` keeps producing exactly the corner set it did under 0.11.
 ///
-/// **Localizer: the ChESS center of mass.** No image refiner is set, so each
-/// corner sits at the center of mass of its response. The saddle-point image
-/// refiner ([`ImageRefiner::saddle_point`], via
-/// [`DetectorConfig::with_refiner`]) is an opt-in. Measured by held-out
-/// calibration on real images:
-/// - On sharp chessboard images it lowers the held-out reprojection error,
-///   typically by a few hundredths to a tenth of a pixel.
-/// - On strongly blurred corners, and on ChArUco boards whose markers sit
-///   close to the corners relative to the blur, it is no better than the
-///   center of mass, and sometimes worse.
+/// **Localizer: the saddle-point refiner.** Each corner is placed by fitting
+/// a quadratic surface to the 5 × 5 image patch around the response peak
+/// ([`ImageRefiner::SaddlePoint`], radius 2) and taking its saddle. A corner
+/// the fit rejects keeps the position ChESS itself gives it, the center of
+/// mass of the response ([`OnRefinerReject::KeepCenterOfMass`]), so the
+/// refiner costs no corners.
 ///
-/// So it is not the default. Measure it on your own setup before switching.
+/// The fit follows the image rather than the response map, which a board
+/// rotated a few degrees or a marker near the corner pulls aside. On rendered
+/// boards with known corners the median error is four to five times lower
+/// than with the center of mass, for every target; on real images the error is
+/// clearly lower on sharp images and slightly higher on strongly blurred
+/// ChArUco boards.
 ///
-/// The one non-upstream localizer setting here applies only once you opt in:
-/// a corner the saddle-point fit rejects keeps its center-of-mass position
-/// ([`OnRefinerReject::KeepCenterOfMass`]) instead of being dropped, so the
-/// refiner does not cost corners. It was measured in that form.
+/// Go back to the center of mass when your images are strongly blurred
+/// ChArUco boards, or to reproduce earlier results:
+/// `default_chess_config().without_refiner()`.
 ///
 /// Every other field has its [`DetectorConfig::chess`] value — including the
 /// position-uncertainty tier, which is `Uncertainty::Off`: corners carry no
@@ -105,14 +113,17 @@ const WORKSPACE_CHESS_THRESHOLD: f32 = 15.0;
 /// Callers wanting the raw upstream behaviour can construct
 /// [`DetectorConfig::chess`] directly.
 pub fn default_chess_config() -> DetectorConfig {
+    let mut saddle_point = SaddlePointConfig::default();
+    saddle_point.radius = WORKSPACE_SADDLE_POINT_RADIUS;
     DetectorConfig::chess()
         .with_threshold(WORKSPACE_CHESS_THRESHOLD)
+        .with_refiner(ImageRefiner::SaddlePoint(saddle_point))
         .with_chess(|c| c.on_refiner_reject = OnRefinerReject::KeepCenterOfMass)
 }
 
 /// A [`DetectorConfig`] read from JSON, a Python dict or a JS object, where an
-/// omitted key has its [`DetectorConfig::chess`] value: in particular, an
-/// omitted `refiner` is none.
+/// omitted key has its [`DetectorConfig::chess`] value, not its
+/// [`default_chess_config`] one: in particular, an omitted `refiner` is none.
 ///
 /// `DetectorConfig` itself fills omitted keys from `DetectorConfig::default()`,
 /// which since `chess-corners` 2.2 sets a saddle-point refiner that drops the
@@ -290,15 +301,14 @@ mod tests {
         // here from the per-strategy config in 1.0) stay at upstream defaults.
         assert_eq!(cfg.detection, baseline.detection);
 
-        // The position-uncertainty tier and the image refiner stay at the
-        // preset's values too: no covariance, and the ChESS center of mass.
+        // The position-uncertainty tier stays at the preset's value too: no
+        // covariance.
         assert_eq!(cfg.uncertainty, baseline.uncertainty);
         assert_eq!(cfg.uncertainty, chess_corners::Uncertainty::Off);
-        assert_eq!(cfg.refiner, baseline.refiner);
 
         // The nested ChESS strategy fields stay at upstream defaults, except
-        // that a corner an opted-in image refiner rejects keeps its
-        // center-of-mass position (inert while no refiner is set).
+        // that a corner the image refiner rejects keeps its center-of-mass
+        // position.
         let DetectionStrategy::Chess(chess) = cfg.strategy else {
             unreachable!("matched above");
         };
@@ -308,5 +318,18 @@ mod tests {
         assert_eq!(chess.ring, chess_baseline.ring);
         assert_eq!(chess.center_of_mass, chess_baseline.center_of_mass);
         assert_eq!(chess.on_refiner_reject, OnRefinerReject::KeepCenterOfMass);
+    }
+
+    #[test]
+    fn default_chess_config_refines_at_the_saddle_point_with_radius_2() {
+        let cfg = default_chess_config();
+        let Some(ImageRefiner::SaddlePoint(saddle)) = cfg.refiner else {
+            panic!("expected the saddle-point refiner, got {:?}", cfg.refiner);
+        };
+        assert_eq!(saddle.radius, 2);
+        // The documented way back.
+        let without = cfg.without_refiner();
+        assert_eq!(without.refiner, None);
+        assert_eq!(without.with_refiner(ImageRefiner::SaddlePoint(saddle)), cfg);
     }
 }

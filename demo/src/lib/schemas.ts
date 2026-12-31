@@ -22,7 +22,7 @@ export const CHESS_UI: UiSchema = {
     {
       id: "uncertainty",
       title: "Position uncertainty",
-      hint: "Per-corner covariance; off by default, and not reported while upscaling.",
+      hint: "Per-corner covariance; off by default. While upscaling it needs the refiner.",
       fields: ["uncertainty"],
     },
   ],

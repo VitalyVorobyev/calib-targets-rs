@@ -72,7 +72,7 @@ static ct_chessboard_detector_config_t default_config() {
   chess.threshold = 15.0f;
   chess.nms_radius = 2;
   chess.min_cluster_size = 2;
-  chess.refiner.kind = CT_REFINER_KIND_CENTER_OF_MASS;
+  chess.refiner.kind = CT_REFINER_KIND_SADDLE_POINT;
   chess.refiner.center_of_mass.radius = 2;
   chess.refiner.saddle_point = {2, 1e-3f, 1.5f, 1e-4f};
 

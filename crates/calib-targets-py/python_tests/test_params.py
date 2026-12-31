@@ -120,11 +120,28 @@ def test_chess_config_default_matches_rust_shape() -> None:
         "upscale": "disabled",
         "orientation_method": "ring_fit",
         "merge_radius": 3.0,
-        "refiner": None,
+        "refiner": {
+            "saddle_point": {
+                "radius": 2,
+                "det_margin": 1e-3,
+                "max_offset": 1.5,
+                "min_abs_det": 1e-4,
+            }
+        },
         "uncertainty": "off",
     }
     assert cfg.to_dict() == expected
     assert calib_targets.ChessConfig.from_dict(expected).to_dict() == expected
+
+
+def test_chess_config_without_refiner_round_trips() -> None:
+    cfg = calib_targets.ChessConfig(refiner=None)
+    data = cfg.to_dict()
+    assert data["refiner"] is None
+    assert calib_targets.ChessConfig.from_dict(data) == cfg
+    # An absent key means no refiner, as in Rust.
+    del data["refiner"]
+    assert calib_targets.ChessConfig.from_dict(data) == cfg
 
 
 def test_chess_config_uncertainty_knobs_round_trip() -> None:

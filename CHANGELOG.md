@@ -9,6 +9,25 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+### Changed
+
+- **Corners are placed by the saddle-point refiner by default, for every
+  target.** `default_chess_config()` and the defaults of the Python and WASM
+  bindings now fit the 5 × 5 image patch around each corner; a corner the fit
+  rejects keeps its center-of-mass position, the previous default. On the
+  synthetic accuracy suite the RMS corner error (median over its 80 conditions
+  per target) falls from 0.079 to 0.020 px on chessboards, 0.138 to 0.028 px on
+  ChArUco, 0.279 to 0.057 px on PuzzleBoards and 0.075 to 0.018 px on marker
+  boards, with no wrong label before or after. On
+  real images it is clearly lower on sharp images and slightly higher on strongly
+  blurred ChArUco boards. Detection takes about as long as before; a detection can
+  gain or lose a few corners at the blurred edge of a board.
+  To go back: `default_chess_config().without_refiner()` in Rust,
+  `ChessConfig(refiner=None)` in Python, `refiner: null` in JavaScript.
+  A partial JSON, dict or JS corner config is unchanged: an omitted `refiner`
+  still means none. The C API has no default corner config, so C callers choose
+  `CT_REFINER_KIND_SADDLE_POINT` themselves; the examples now do.
+
 ## 0.18.2 — 2026-12-25
 
 Moves to `chess-corners` 2.2, whose corner detection is several times faster in

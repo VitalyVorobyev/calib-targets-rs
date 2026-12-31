@@ -20,10 +20,7 @@ def main() -> None:
 
     image = load_gray(sys.argv[1])
 
-    chess_cfg = ct.ChessConfig(
-        threshold=15.0,
-        detection=ct.DetectionParams(nms_radius=2),
-    )
+    chess_cfg = ct.ChessConfig()
 
     layout = ct.MarkerBoardLayout(
         rows=22,

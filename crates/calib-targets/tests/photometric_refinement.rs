@@ -128,8 +128,12 @@ fn puzzleboard_dot_leakage_removed_by_photometric_refinement() {
     };
 
     let board = PuzzleBoardSpec::new(10, 10, 2.4).expect("valid board");
-    let mut detection = detect::detect_puzzleboard(&view, &PuzzleBoardParams::for_board(board))
-        .expect("blurred puzzleboard detects");
+    let mut params = PuzzleBoardParams::for_board(board);
+    // The center of mass is what the dots pull aside; the default refiner is
+    // already exact on this upright render.
+    params.chess = params.chess.without_refiner();
+    let mut detection =
+        detect::detect_puzzleboard(&view, &params).expect("blurred puzzleboard detects");
     assert!(!detection.corners.is_empty());
 
     let rms_err = |det: &calib_targets::puzzleboard::PuzzleBoardDetection| -> f64 {

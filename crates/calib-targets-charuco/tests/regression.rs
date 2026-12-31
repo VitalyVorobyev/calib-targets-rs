@@ -20,17 +20,10 @@ fn load_gray(path: &Path) -> image::GrayImage {
         .to_luma8()
 }
 
-/// Run the shared ChESS front-end with this suite's config: the workspace
-/// production default widened by one NMS radius step.
-///
-/// chess-corners 1.0 removed relative thresholding for the ChESS strategy
-/// (`threshold` is now an absolute floor on the raw response; only Radon reads
-/// it as a fraction). Rather than invent an absolute number to imitate the old
-/// adaptive cutoff, use the workspace production default, so this exercises the
-/// config real callers get.
+/// Run the shared ChESS front-end with the workspace default, the config real
+/// callers get.
 fn detect_corners(img: &image::GrayImage) -> Vec<TargetCorner> {
-    let chess_cfg = default_chess_config().with_detection(|d| d.nms_radius = 2);
-    calib_targets_chessboard::detect_corners(&gray_view(img), &chess_cfg)
+    calib_targets_chessboard::detect_corners(&gray_view(img), &default_chess_config())
 }
 
 fn gray_view(img: &image::GrayImage) -> GrayImageView<'_> {

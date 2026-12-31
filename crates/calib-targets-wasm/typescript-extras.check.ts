@@ -187,9 +187,19 @@ export const detectorCharucoBoard: CharucoBoardSpec = {
   border_bits: 2,
 };
 
+const saddle: SaddlePointConfig = {
+  radius: 2,
+  det_margin: 1e-3,
+  max_offset: 1.5,
+  min_abs_det: 1e-4,
+};
+
+// The image refiner is a single-key tagged object.
+export const saddleRefiner: ImageRefiner = { saddle_point: saddle };
+
 // The workspace default ChESS config, key for key as `default_chess_config()`
-// returns it (no image refiner — a refiner opted into keeps the center of mass
-// for the corners it rejects — and no position covariance).
+// returns it: the saddle-point refiner, which keeps the center of mass for the
+// corners it rejects, and no position covariance.
 export const defaultChessConfig: ChessConfig = {
   strategy: {
     chess: {
@@ -204,7 +214,7 @@ export const defaultChessConfig: ChessConfig = {
   upscale: "disabled",
   orientation_method: "ring_fit",
   merge_radius: 3.0,
-  refiner: null,
+  refiner: saddleRefiner,
   uncertainty: "off",
 };
 
@@ -220,20 +230,10 @@ export const minimalChessConfig: ChessConfig = {
   merge_radius: 3.0,
 };
 
-const saddle: SaddlePointConfig = {
-  radius: 2,
-  det_margin: 1e-3,
-  max_offset: 1.5,
-  min_abs_det: 1e-4,
-};
-
-// The image refiner is a single-key tagged object.
-export const saddleRefiner: ImageRefiner = { saddle_point: saddle };
-
 // Every uncertainty variant: off, and propagated with an estimated or a known
 // noise level.
 export const covarianceConfigs: ChessConfig[] = [
-  { ...defaultChessConfig, refiner: saddleRefiner, uncertainty: "off" },
+  { ...defaultChessConfig, refiner: null, uncertainty: "off" },
   { ...defaultChessConfig, uncertainty: { propagated: { noise: "estimate" } } },
   { ...defaultChessConfig, uncertainty: { propagated: { noise: { known: 2.0 } } } },
 ];
