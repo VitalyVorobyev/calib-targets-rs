@@ -28,7 +28,6 @@ here.
 | [B-16](#b-16) | Dead code, dead features, forwarding modules | P3 | S | semver |
 | [B-17](#b-17) | `#[non_exhaustive]` + constructor convention gaps | P3 | S | semver |
 | [B-18](#b-18) | The accuracy suite does not test covariance calibration | P3 | M | none |
-| [B-19](#b-19) | Upstream `chess-corners` findings from the real-data localizer study | P3 | S | none |
 | [B-20](#b-20) | Hand-maintained mirrors next to the generated schemas | P2 | M | internal-safe |
 | [B-21](#b-21) | Two parallel recovery engines | P2 | L | internal-safe |
 | [B-22](#b-22) | Overlay renderer sprawl | P3 | M | none |
@@ -193,23 +192,6 @@ constructor.
   both RMSE and σ̂₀², so an overconfident gross error is invisible.
 - **Fix.** A coverage band and a two-sided σ̂₀² band per family × refiner;
   count correctly labelled corners beyond the match radius as their own metric.
-
-## <a id="b-19"></a>B-19 · Upstream `chess-corners` findings from the real-data localizer study
-**Sev P3 · Effort S · API none**
-
-Filed upstream as
-[chess-corners-rs#135](https://github.com/VitalyVorobyev/chess-corners-rs/issues/135),
-[#136](https://github.com/VitalyVorobyev/chess-corners-rs/issues/136) and
-[#137](https://github.com/VitalyVorobyev/chess-corners-rs/issues/137); delete
-this item when they are resolved.
-- **The center-of-mass covariance ranks real corners backwards.** On most real
-  sets its σ correlates *negatively* with the held-out residual.
-- **A saddle-point fit that does not converge is still accepted.** It sits at
-  an integer-grid position and is not handed to the `KeepCenterOfMass`
-  fallback.
-- **The `edge_width` estimate saturates on blurred corners.** It compresses a
-  wide range of measured edge blur into a narrow one, so an adaptive window
-  driven by it would barely adapt.
 
 ## <a id="b-20"></a>B-20 · Hand-maintained mirrors next to the generated schemas
 **Sev P2 · Effort M · API internal-safe**
