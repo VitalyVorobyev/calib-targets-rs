@@ -201,8 +201,9 @@ favour a model-based localizer, so the choice of default was checked on real
 calibration images as well. The comparison is paired, on the same labelled
 corners of the same images, with only the localizer changed. The judge is
 geometry, since there is no ground truth: the **held-out reprojection error**,
-at corners that took no part in the calibration or in the pose of their view.
-It was measured over several real chessboard, ChArUco and PuzzleBoard sets.
+at corners the calibration never saw. For ChArUco boards and PuzzleBoards these
+corners were left out of their view's pose as well. It was measured over several
+real chessboard, ChArUco and PuzzleBoard sets.
 
 - **Sharp images: the saddle-point refiner is clearly better**, for chessboards,
   ChArUco boards and PuzzleBoards alike. That is why it is the default.
