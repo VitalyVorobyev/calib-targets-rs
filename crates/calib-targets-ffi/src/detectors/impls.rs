@@ -136,9 +136,9 @@ pub(super) unsafe fn chessboard_detector_detect_impl(
     // SAFETY: caller contract: `args.image` points to a valid `ct_gray_image_u8_t` struct.
     let image = unsafe { require_ref(args.image, "args.image")? };
     let prepared = PreparedGrayImage::from_descriptor(image)?;
-    let frame = prepared.detect_corner_frame(&detector.chess);
+    let corners = prepared.detect_corners(&detector.chess);
 
-    let Some(detection) = detector.detector.detect(&frame.corners) else {
+    let Some(detection) = detector.detector.detect(&corners) else {
         // SAFETY: `bufs.out_corners_len` and `bufs.out_result` are valid writable
         // pointers per the caller contract; null is handled inside the helpers.
         unsafe {
@@ -156,7 +156,7 @@ pub(super) unsafe fn chessboard_detector_detect_impl(
     let result = ct_chessboard_result_t {
         corners_len: corners_out.len(),
         cell_size: option_f32_to_ffi(detection.cell_size),
-        quality: detection_quality_to_ffi(&detection.quality.with_noise_sigma(frame.noise_sigma)),
+        quality: detection_quality_to_ffi(&detection.quality),
     };
 
     // SAFETY: `bufs.out_corners_len` and `bufs.out_result` are valid writable
@@ -416,16 +416,16 @@ pub(super) unsafe fn chessboard_detector_detect_all_impl(
     let detector = unsafe { require_ref(args.detector, "args.detector")? };
     let image = unsafe { require_ref(args.image, "args.image")? };
     let prepared = PreparedGrayImage::from_descriptor(image)?;
-    let frame = prepared.detect_corner_frame(&detector.chess);
+    let corners = prepared.detect_corners(&detector.chess);
 
-    let detections = detector.detector.detect_all(&frame.corners);
+    let detections = detector.detector.detect_all(&corners);
 
     let results_out: Vec<ct_chessboard_result_t> = detections
         .iter()
         .map(|d| ct_chessboard_result_t {
             corners_len: d.corners.len(),
             cell_size: option_f32_to_ffi(d.cell_size),
-            quality: detection_quality_to_ffi(&d.quality.with_noise_sigma(frame.noise_sigma)),
+            quality: detection_quality_to_ffi(&d.quality),
         })
         .collect();
     let corners_out: Vec<ct_chessboard_corner_t> = detections

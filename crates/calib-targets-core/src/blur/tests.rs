@@ -88,7 +88,7 @@ fn render_patch(
 }
 
 #[test]
-fn photometric_fit_refines_position_covariance_and_matches_blur() {
+fn photometric_fit_refines_position_and_matches_blur() {
     const SIZE: usize = 128;
     const CORNER: [f64; 2] = [64.35, 63.72];
     const CELL_PX: f64 = 18.0;
@@ -120,7 +120,6 @@ fn photometric_fit_refines_position_covariance_and_matches_blur() {
     let pos_err =
         (f64::from(fit.position.x) - CORNER[0]).hypot(f64::from(fit.position.y) - CORNER[1]);
     assert!(pos_err < 0.01, "pos_err={pos_err:.5} ({:?})", fit.position);
-    assert!(fit.position_covariance.sigma_max_px() > 0.0);
     assert!((fit.axes[0].angle - 0.0).abs() < 0.01);
     assert!((fit.axes[1].angle - std::f32::consts::FRAC_PI_2).abs() < 0.01);
 

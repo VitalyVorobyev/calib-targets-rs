@@ -56,6 +56,64 @@ typedef struct ct_marker_board_detector_t ct_marker_board_detector_t;
 typedef struct ct_puzzleboard_detector_t ct_puzzleboard_detector_t;
 
 /**
+ * Image copy the corner search runs on. No scale is `0`, so a
+ * zero-initialised `ct_chess_config_t` is a configuration error.
+ */
+typedef uint32_t ct_search_scale_t;
+
+/**
+ * Image refiner that places each corner.
+ */
+typedef uint32_t ct_image_refiner_t;
+
+/**
+ * What happens to a corner the image refiner rejects.
+ */
+typedef uint32_t ct_on_reject_t;
+
+/**
+ * Method that fits the two grid axes of each corner.
+ */
+typedef uint32_t ct_orientation_method_t;
+
+/**
+ * Corner detector configuration, shared by every detector handle.
+ *
+ * Start from `ct_chess_config_init_default` and change the fields your images
+ * need. An unknown tag in any field is `CT_STATUS_CONFIG_ERROR`, and so is a
+ * zero-initialised `ct_chess_config_t`.
+ */
+typedef struct ct_chess_config_t {
+  /**
+   * A corner needs a response above it, finite and `>= 0`. Lower it to get
+   * fainter corners, raise it to get fewer false ones.
+   */
+  float threshold;
+  /**
+   * One of the `CT_SCALE_*` constants.
+   */
+  ct_search_scale_t scale;
+  /**
+   * One of the `CT_IMAGE_REFINER_*` constants.
+   */
+  ct_image_refiner_t refiner;
+  /**
+   * Half-size of the saddle-point refiner's patch in image pixels, `1` to
+   * `255`; ignored without a refiner. The patch must hold the corner and
+   * nothing else.
+   */
+  uint32_t refiner_radius;
+  /**
+   * One of the `CT_ON_REJECT_*` constants; no effect without a refiner.
+   */
+  ct_on_reject_t on_reject;
+  /**
+   * One of the `CT_ORIENTATION_*` constants.
+   */
+  ct_orientation_method_t orientation;
+} ct_chess_config_t;
+
+/**
  * Opt-in, **unstable** per-stage tuning knobs for the chessboard detector.
  *
  * Mirrors the subset of `calib_targets::chessboard::ChessboardAdvancedTuning` exposed
@@ -124,177 +182,6 @@ typedef struct ct_chessboard_params_t {
 } ct_chessboard_params_t;
 
 /**
- * Fixed refiner identifier type for ChESS subpixel refinement.
- *
- * ABI note (6.0.0): `2` (the Förstner refiner) is gone with chess-corners
- * 2.0; the other values are unchanged.
- */
-typedef uint32_t ct_refiner_kind_t;
-
-/**
- * Center-of-mass refiner configuration.
- */
-typedef struct ct_center_of_mass_config_t {
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `2`.
-   */
-  int32_t radius;
-} ct_center_of_mass_config_t;
-
-/**
- * Saddle-point refiner configuration.
- */
-typedef struct ct_saddle_point_config_t {
-  int32_t radius;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `0.001`.
-   */
-  float det_margin;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `1.5`.
-   */
-  float max_offset;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `0.0001`.
-   */
-  float min_abs_det;
-} ct_saddle_point_config_t;
-
-/**
- * ChESS refiner selection and parameters.
- */
-typedef struct ct_refiner_config_t {
-  ct_refiner_kind_t kind;
-  struct ct_center_of_mass_config_t center_of_mass;
-  struct ct_saddle_point_config_t saddle_point;
-} ct_refiner_config_t;
-
-/**
- * ChESS low-level detector parameters.
- *
- * ABI note (3.0.0): the former `threshold_rel` / `threshold_abs` pair is
- * collapsed into a single absolute `threshold`, and `descriptor_use_radius10`
- * is gone. Both follow chess-corners 1.0, which made the ChESS acceptance
- * threshold a single absolute floor on the raw response and removed the
- * separate descriptor ring entirely (descriptors always sample at the
- * detector ring radius, which is what `descriptor_use_radius10 = unset`
- * already meant).
- */
-typedef struct ct_chess_params_t {
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `CT_FALSE`. For blurred
-   * boards lower `threshold` instead.
-   */
-  uint32_t use_radius10;
-  /**
-   * Absolute floor on the raw ChESS response; a corner is kept when its
-   * response exceeds this value. `0.0` accepts every strictly-positive
-   * response (the paper's contract).
-   */
-  float threshold;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `2`.
-   */
-  uint32_t nms_radius;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `2`.
-   */
-  uint32_t min_cluster_size;
-  struct ct_refiner_config_t refiner;
-} ct_chess_params_t;
-
-/**
- * ChESS pyramid configuration.
- */
-typedef struct ct_pyramid_params_t {
-  /**
-   * `1` searches the image at its own resolution only, a larger value a
-   * pyramid. Values above `2` are deprecated, see `ct_chess_config_t`.
-   */
-  uint32_t num_levels;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `128`.
-   */
-  size_t min_size;
-} ct_pyramid_params_t;
-
-/**
- * Coarse-to-fine ChESS configuration.
- */
-typedef struct ct_coarse_to_fine_params_t {
-  struct ct_pyramid_params_t pyramid;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `3`.
-   */
-  uint32_t refinement_radius;
-  /**
-   * Deprecated, see `ct_chess_config_t`: set it to `3`.
-   */
-  float merge_radius;
-} ct_coarse_to_fine_params_t;
-
-/**
- * Fixed upscaling mode identifier type for ChESS pre-detection upscaling.
- */
-typedef uint32_t ct_upscale_mode_t;
-
-/**
- * Optional ChESS pre-detection upscaling configuration.
- */
-typedef struct ct_upscale_config_t {
-  ct_upscale_mode_t mode;
-  uint32_t factor;
-} ct_upscale_config_t;
-
-/**
- * Optional `float` convention used by fixed ABI structs.
- */
-typedef struct ct_optional_f32_t {
-  uint32_t has_value;
-  float value;
-} ct_optional_f32_t;
-
-/**
- * Position-uncertainty tier identifier type for ChESS corner detection.
- *
- * `CT_UNCERTAINTY_OFF` is `0`, so a zero-initialised `ct_chess_config_t`
- * selects the default tier.
- */
-typedef uint32_t ct_uncertainty_t;
-
-/**
- * Shared ChESS configuration for raw corner detection.
- *
- * The fields marked deprecated go away in the major ABI version that moves to
- * chess-corners 3.0, where each has the one value its comment gives.
- *
- * ABI note (6.0.0): `noise_sigma` and `uncertainty` are appended. Both are
- * safe to zero-initialise: `0` is `CT_UNCERTAINTY_OFF`, the default tier,
- * and an unset `noise_sigma` estimates the pixel noise from each image when
- * the covariance is on.
- */
-typedef struct ct_chess_config_t {
-  struct ct_chess_params_t params;
-  struct ct_coarse_to_fine_params_t multiscale;
-  struct ct_upscale_config_t upscale;
-  /**
-   * Pixel-noise standard deviation in gray levels (`>= 0`) used to express
-   * each corner's position covariance in px², read only under
-   * `CT_UNCERTAINTY_PROPAGATED` (setting it under `CT_UNCERTAINTY_OFF` is
-   * a configuration error). Unset estimates it from each image; set it when
-   * the sensor noise is known. Deprecated with `uncertainty`.
-   */
-  struct ct_optional_f32_t noise_sigma;
-  /**
-   * Which position uncertainty to compute (a `ct_uncertainty_t` constant).
-   * Deprecated: leave it `CT_UNCERTAINTY_OFF`. The covariance does not tell
-   * accurate corners from inaccurate ones; to weight corners, use one
-   * constant for all of them.
-   */
-  ct_uncertainty_t uncertainty;
-} ct_chess_config_t;
-
-/**
  * Full create-time configuration for the chessboard detector handle.
  */
 typedef struct ct_chessboard_detector_config_t {
@@ -333,58 +220,31 @@ typedef struct ct_chessboard_detect_args_t {
 } ct_chessboard_detect_args_t;
 
 /**
- * Per-detection localization quality (`DetectionQuality` in Rust).
+ * Optional `float` convention used by fixed ABI structs.
+ */
+typedef struct ct_optional_f32_t {
+  uint32_t has_value;
+  float value;
+} ct_optional_f32_t;
+
+/**
+ * How well one detection's corners agree with their grid neighbours
+ * (`DetectionQuality` in Rust).
  *
- * Covariance statistics over the delivered corners, plus the local
- * leave-one-out check: each corner with at least six of its eight grid
- * neighbours is predicted from them alone (the intersection of the lines
- * through its opposite neighbours), and the residual is whitened by the corner's and the
- * prediction's covariance. `variance_factor` ≈ 1 means the covariances
- * describe the local scatter, > 1 that they are overconfident (expected on
- * real images); a frame-comparable number, not a pass/fail test.
- *
- * Every `ct_optional_f32_t` member is unset when unavailable: `noise_sigma`
- * when no corner carries a covariance (`CT_UNCERTAINTY_OFF`, the default),
- * the detector did not run the corner pass itself, or the estimate declined;
- * the σ statistics when no corner carries a covariance; the local statistics
- * when no corner qualifies.
- *
- * Every member but the two `local_residual_*` comes from the covariance and is
- * deprecated with `ct_chess_config_t::uncertainty`.
+ * Each corner with at least six of its eight grid neighbours is predicted from
+ * them alone (the intersection of the lines through its opposite neighbours);
+ * the residual is the distance between the two. Use it to compare frames taken
+ * with the same setup, not as a pass/fail test.
  */
 typedef struct ct_detection_quality_t {
   /**
-   * Image noise (gray levels, 1σ) the covariances were computed with.
-   */
-  struct ct_optional_f32_t noise_sigma;
-  /**
-   * Fraction of delivered corners carrying a covariance, `[0, 1]`.
-   */
-  float covariance_coverage;
-  /**
-   * Median per-corner σ along the least certain direction, px.
-   */
-  struct ct_optional_f32_t median_sigma_px;
-  /**
-   * 95th-percentile (nearest rank) per-corner σ, px.
-   */
-  struct ct_optional_f32_t p95_sigma_px;
-  /**
-   * Corners with a complete enough neighbourhood for the local check.
+   * Corners with a complete enough neighbourhood for the check.
    */
   size_t local_residual_count;
   /**
-   * RMS leave-one-out residual length over those corners, px.
+   * RMS residual length over those corners, px; unset when there are none.
    */
   struct ct_optional_f32_t local_residual_rms_px;
-  /**
-   * Corners in `variance_factor` (every covariance it needs present).
-   */
-  size_t variance_factor_count;
-  /**
-   * Robust variance factor σ̂₀² of the whitened leave-one-out residuals.
-   */
-  struct ct_optional_f32_t variance_factor;
 } ct_detection_quality_t;
 
 /**
@@ -407,7 +267,7 @@ typedef struct ct_chessboard_result_t {
    */
   struct ct_optional_f32_t cell_size;
   /**
-   * Localization quality of this detection's corners.
+   * Agreement of the corners with their grid neighbours.
    */
   struct ct_detection_quality_t quality;
 } ct_chessboard_result_t;
@@ -427,16 +287,6 @@ typedef struct ct_grid_coords_t {
   int32_t i;
   int32_t j;
 } ct_grid_coords_t;
-
-/**
- * Covariance of a corner position in px², image frame: the symmetric
- * matrix `[[xx, xy], [xy, yy]]`.
- */
-typedef struct ct_position_covariance_t {
-  float xx;
-  float xy;
-  float yy;
-} ct_position_covariance_t;
 
 /**
  * One detected chessboard corner.
@@ -462,15 +312,6 @@ typedef struct ct_chessboard_corner_t {
    * Corner score.
    */
   float score;
-  /**
-   * `CT_TRUE` when `position_covariance` is valid (see
-   * `ct_labeled_corner_t`).
-   */
-  uint32_t has_position_covariance;
-  /**
-   * Covariance of `position` in px².
-   */
-  struct ct_position_covariance_t position_covariance;
 } ct_chessboard_corner_t;
 
 /**
@@ -647,7 +488,7 @@ typedef struct ct_charuco_result_t {
   size_t markers_len;
   struct ct_grid_alignment_t alignment;
   /**
-   * Localization quality of the delivered corners.
+   * Agreement of the corners with their grid neighbours.
    */
   struct ct_detection_quality_t quality;
 } ct_charuco_result_t;
@@ -662,12 +503,6 @@ typedef struct ct_optional_u32_t {
 
 /**
  * One detected labeled corner.
- *
- * `position_covariance` is valid when `has_position_covariance` is
- * `CT_TRUE`: the corner detector measured the position's covariance. It is
- * `CT_FALSE` when the uncertainty tier is off (the default), an upscale stage
- * is active without the saddle-point refiner, or the frame's noise estimate
- * declined (e.g. JPEG input — supply `ct_chess_config_t::noise_sigma`).
  */
 typedef struct ct_labeled_corner_t {
   struct ct_point2f_t position;
@@ -677,8 +512,6 @@ typedef struct ct_labeled_corner_t {
   uint32_t has_target_position;
   struct ct_point2f_t target_position;
   float score;
-  uint32_t has_position_covariance;
-  struct ct_position_covariance_t position_covariance;
 } ct_labeled_corner_t;
 
 /**
@@ -831,7 +664,7 @@ typedef struct ct_marker_board_result_t {
   uint32_t has_alignment;
   struct ct_grid_alignment_t alignment;
   /**
-   * Localization quality of the delivered corners.
+   * Agreement of the corners with their grid neighbours.
    */
   struct ct_detection_quality_t quality;
 } ct_marker_board_result_t;
@@ -974,7 +807,7 @@ typedef struct ct_puzzleboard_result_t {
   int32_t master_origin_row;
   int32_t master_origin_col;
   /**
-   * Localization quality of the delivered corners.
+   * Agreement of the corners with their grid neighbours.
    */
   struct ct_detection_quality_t quality;
 } ct_puzzleboard_result_t;
@@ -1049,34 +882,68 @@ typedef struct ct_puzzleboard_detect_buffers_t {
 #define CT_DICTIONARY_DICT_ARUCO_ORIGINAL 22
 
 /**
- * The ChESS detector's own center of mass of the response, with no image
- * refiner, tuned by `ct_refiner_config_t::center_of_mass`.
+ * Search an image of half the size: faster on large images. Images too small
+ * for it are searched as by `CT_SCALE_FULL`.
  */
-#define CT_REFINER_KIND_CENTER_OF_MASS 1
+#define CT_SCALE_HALF 1
 
 /**
- * The saddle-point image refiner, tuned by
- * `ct_refiner_config_t::saddle_point`; the Rust default, with radius 2. It
- * replaces the center of mass; a corner it rejects keeps its center-of-mass
- * position, tuned by `ct_refiner_config_t::center_of_mass`.
+ * Search the image as it is (the default).
  */
-#define CT_REFINER_KIND_SADDLE_POINT 3
-
-#define CT_UPSCALE_MODE_DISABLED 0
-
-#define CT_UPSCALE_MODE_FIXED 1
+#define CT_SCALE_FULL 2
 
 /**
- * Compute no position covariance and skip the per-image noise estimate (the
- * default). Corner positions are identical under both tiers.
+ * Search a copy enlarged twice, for squares too small for the detector.
  */
-#define CT_UNCERTAINTY_OFF 0
+#define CT_SCALE_DOUBLE 3
 
 /**
- * Propagate the image noise through each corner's localizer and add its
- * systematic-error term. Deprecated, see `ct_chess_config_t`.
+ * Search a copy enlarged three times.
  */
-#define CT_UNCERTAINTY_PROPAGATED 1
+#define CT_SCALE_TRIPLE 4
+
+/**
+ * Search a copy enlarged four times.
+ */
+#define CT_SCALE_QUADRUPLE 5
+
+/**
+ * Keep every corner at the center of mass of the detector's response.
+ */
+#define CT_IMAGE_REFINER_NONE 0
+
+/**
+ * Place each corner at the saddle point of a quadratic surface fitted to the
+ * patch around it (the default, with radius 2).
+ */
+#define CT_IMAGE_REFINER_SADDLE_POINT 1
+
+/**
+ * Drop the corner.
+ */
+#define CT_ON_REJECT_DROP 0
+
+/**
+ * Keep the corner at the center of mass of the detector's response (the
+ * default).
+ */
+#define CT_ON_REJECT_KEEP_CENTER_OF_MASS 1
+
+/**
+ * Fit 16 samples on a ring (the default).
+ */
+#define CT_ORIENTATION_RING_FIT 0
+
+/**
+ * Fit every pixel around the corner: more accurate, several times slower.
+ */
+#define CT_ORIENTATION_DISK_FIT 1
+
+/**
+ * Skip the fit. The detectors of this library need the axes and find no board
+ * without them.
+ */
+#define CT_ORIENTATION_NONE 2
 
 #define CT_MARKER_LAYOUT_OPENCV_CHARUCO 1
 
@@ -1130,6 +997,16 @@ const char *ct_version_string(void);
  * `out_capacity` bytes. `out_len` must always be a valid writable pointer.
  */
 enum ct_status_t ct_last_error_message(char *out_utf8, size_t out_capacity, size_t *out_len);
+
+/**
+ * Fill `out` with the corner configuration that the detectors use by default.
+ * Every `ct_chess_config_t` should start from it.
+ * # Safety
+ * `out` must be a valid, properly aligned pointer to a writable
+ * `ct_chess_config_t` storage location. `NULL` is allowed and is a no-op. The
+ * caller retains ownership of the storage.
+ */
+void ct_chess_config_init_default(struct ct_chess_config_t *out);
 
 /**
  * Return a `ct_chessboard_params_t` populated from

@@ -304,43 +304,22 @@ result = ct.detect_charuco_with_corners(image, corners, params=params)
 ```
 
 `corners` is a list of `ChessCorner`-shaped dicts:
-`{"position": [x, y], "position_covariance": {...} | None, "axes": [...], "strength": ...}`
-(`position_covariance` may be omitted).
-
-### Per-corner position covariance
-
-Every corner type (`LabeledCorner`, `ChessboardCorner`, `CharucoCorner`,
-`PuzzleBoardCorner`, `PuzzlePoleCorner`, `MarkerBoardCorner`) carries
-`position_covariance: PositionCovariance | None` — the covariance of
-`position` in px², image frame (`xx`, `xy`, `yy`; `as_matrix()`,
-`sigma_max_px()`). It is off by default; switch it on with
-`ChessConfig(uncertainty=Uncertainty.propagated())`, or
-`Uncertainty.propagated(noise_sigma=σ)` with a known sensor noise in gray
-levels. It is deprecated and raises a `DeprecationWarning`: on real images it
-does not tell accurate corners from inaccurate ones.
-
-It is `None` when none was measured: the uncertainty is off (the default), an
-upscale stage is active without an image refiner, or the frame's noise estimate declined — typical of
-JPEG input; supply `noise_sigma` then.
-Positions do not depend on it. Model and caveats:
-[chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html).
+`{"position": [x, y], "axes": [...], "strength": ...}`.
 
 ### Per-detection quality
 
-Every detection result (`ChessboardDetectionResult`, `CharucoDetection`,
-`PuzzleBoardDetection`, `PuzzlePoleDetection`, `MarkerBoardDetection`) has a
-`quality: DetectionQuality` field (every optional field `None` when
-unavailable; a PuzzlePole carries the covariance statistics only):
+Every detection of a flat board (`ChessboardDetectionResult`, `CharucoDetection`,
+`PuzzleBoardDetection`, `MarkerBoardDetection`) has a `quality: DetectionQuality`.
+It says how well each corner agrees with its neighbours: a corner with at least 6
+of its 8 grid neighbours is predicted from them alone.
 
 | Field | Meaning |
 |---|---|
-| `noise_sigma` | Image noise (gray levels) the covariances used; `None` when the uncertainty is off (the default), for `*_with_corners` calls, or when the estimate declined. |
-| `covariance_coverage` | Fraction of delivered corners carrying a covariance. |
-| `median_sigma_px`, `p95_sigma_px` | Median / 95th-percentile per-corner σ (least certain direction), px. |
-| `local_residual_count`, `local_residual_rms_px` | Corners with ≥ 6 of 8 grid neighbours; RMS of their leave-one-out residual (corner predicted from its neighbours alone), px. |
-| `variance_factor_count`, `variance_factor` | Robust variance factor σ̂₀² of those residuals whitened by the corner's and the prediction's covariance: ≈ 1 the covariances describe the local scatter, > 1 overconfident (expected on real images). Frame-comparable, not pass/fail. |
+| `local_residual_count` | How many corners could be checked. |
+| `local_residual_rms_px` | RMS distance between those corners and their predictions, px; `None` when none could be checked. |
 
-See the book's [Corner uncertainty & detection quality](https://vitalyvorobyev.github.io/calib-targets-rs/book/uncertainty.html) page.
+Compare it between frames of one camera and target. It is not an error bound, and
+strong lens distortion raises it.
 
 ## Implementation note
 

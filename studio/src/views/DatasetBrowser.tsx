@@ -20,7 +20,7 @@ export function DatasetBrowser() {
         ...req,
         params: {},
         engine: "pipeline",
-        orientation_method: "ring_fit",
+        orientation: "ring_fit",
       }),
     onSuccess: () => navigate("/runs"),
   });

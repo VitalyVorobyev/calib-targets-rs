@@ -133,24 +133,21 @@ crate should not be called 1.0 while that is true.
 **Fix.** An API-surface pass over `expert` specifically: what is genuinely a
 building block, what leaked out of a refactor, and what should be `#[doc(hidden)]`.
 
-### Gap 23 — No global residual; the local factor has known biases
+### Gap 23 — No global residual; the local one has a floor
 
 Under strong lens distortion no single homography represents the board, so
 there is no global-fit residual, by design. The frame-comparable number is
-`DetectionQuality::{local_residual_rms_px, variance_factor}`
-(`calib-targets-core/src/quality.rs`): local, leave-one-out, report-only.
-Its limits, all measured by `bench accuracy`:
+`DetectionQuality::local_residual_rms_px` (`calib-targets-core/src/quality.rs`):
+local, leave-one-out, report-only. Its limits:
 
 - The local predictor bends with the grid only to first order: at k₁ = 0.15
   (synthetic, 16 px cells) the residual has a ≈ 0.035 px RMS floor from the
   lines' curvature (local RMS 0.041 px against a true 0.019 px with
-  SaddlePoint), so for very precise corners the local factor reads high
-  (0.28 vs a true 0.07).
+  SaddlePoint).
 - A localizer bias that is smooth across the board is partly absorbed by the
-  neighbours, so the local factor reads low (CenterOfMass on the synthetic
-  chessboards: median 0.16 vs a true 0.27).
-- Non-planar targets (PuzzlePole) skip the local check; a cylinder-aware
-  predictor would close that.
+  neighbours, so the residual reads low for the center of mass.
+- Non-planar targets (PuzzlePole) have none; a cylinder-aware predictor would
+  close that.
 
 ### Gap 24 — Straight-line validation on a curved target — **does not fire in the shipped range**
 

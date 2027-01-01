@@ -27,7 +27,6 @@ here.
 | [B-15](#b-15) | Print target specs mirror detector board specs | P2 | M | semver |
 | [B-16](#b-16) | Dead code, dead features, forwarding modules | P3 | S | semver |
 | [B-17](#b-17) | `#[non_exhaustive]` + constructor convention gaps | P3 | S | semver |
-| [B-18](#b-18) | The accuracy suite does not test covariance calibration | P3 | M | none |
 | [B-20](#b-20) | Hand-maintained mirrors next to the generated schemas | P2 | M | internal-safe |
 | [B-21](#b-21) | Two parallel recovery engines | P2 | L | internal-safe |
 | [B-22](#b-22) | Overlay renderer sprawl | P3 | M | none |
@@ -36,7 +35,6 @@ here.
 | [B-26](#b-26) | PuzzlePole lives in the PuzzleBoard crate | P3 | M | semver |
 | [B-27](#b-27) | Photometric blur API is Rust-only in places | P2 | M | additive |
 | [B-28](#b-28) | Photometric fit: pass-2 trigger and outer-solver smoothness | P3 | M | none |
-| [B-29](#b-29) | Move to `chess-corners` 3.0: settings and the covariance go away | P2 | L | semver |
 
 ---
 
@@ -87,11 +85,7 @@ here.
 - FFI: no `*_best`, no `*_with_corners` (yet `docs/ffi/README.md` mentions
   them), no `border_bits` on the ChArUco board spec, a subset of the chessboard
   advanced knobs, and `*_diagnose_json` discards the result's `quality`.
-- Covariance helpers: `mahalanobis_sq` exists only in Rust; Python has
-  `sigma_max_px`; WASM and C have plain structs.
-- Studio: no covariance or `DetectionQuality` in its responses (its README says
-  it shows σ max), no `noise_sigma` / `uncertainty` knobs; the bench CLI has
-  none either.
+- Studio does not show `DetectionQuality` in its responses.
 - Python has no `detect_corners`, so `*_with_corners` can only be fed from a
   trace.
 
@@ -181,18 +175,6 @@ here.
 chessboard trace types, `DiagHypothesis`; `PuzzleBoardDecodeInfo` has no
 constructor.
 
-## <a id="b-18"></a>B-18 · The accuracy suite does not test covariance calibration
-**Sev P3 · Effort M · API none**
-
-- **Problem.** `tests/accuracy.rs` bounds σ̂₀² from above only. No lower bound
-  (over-conservative covariances pass), no χ²₂ coverage (fraction of corners
-  with `d² ≤ 5.99`), no calibration per σ bin; `variance_factor_rank_corr` is
-  computed but not asserted; the noise estimate is printed, not compared to the
-  rendered σ. Corners whose error exceeds `MATCH_RADIUS_PX` (1 px) drop out of
-  both RMSE and σ̂₀², so an overconfident gross error is invisible.
-- **Fix.** A coverage band and a two-sided σ̂₀² band per family × refiner;
-  count correctly labelled corners beyond the match radius as their own metric.
-
 ## <a id="b-20"></a>B-20 · Hand-maintained mirrors next to the generated schemas
 **Sev P2 · Effort M · API internal-safe**
 
@@ -268,41 +250,3 @@ constructor.
   position standard error or the gradient's own uncertainty); make the patch
   residual smooth in `Σ`, `f64` end to end, and require `fixed_ac` when the
   radiometry is non-linear; size the patch margin in units of `σ`.
-
-## <a id="b-29"></a>B-29 · Move to `chess-corners` 3.0: settings and the covariance go away
-**Sev P2 · Effort L · API semver (Rust/Python/TS), C ABI major**
-
-- **Problem.** `chess-corners` 3.0 removes what 2.4 deprecates, and so do we. Our
-  wire format is its `DetectorConfig`, whose serde rejects unknown keys, so a
-  config saved today will not load after the move. What stays: `threshold`,
-  `upscale`, the presets, the refiner on or off with its radius,
-  `on_refiner_reject` and both orientation methods.
-
-| Goes | Exposed here |
-|---|---|
-| Radon detector, both presets, all settings | WASM `RadonConfig`, `PeakFitMode` and the `radon` strategy; the config schemas; `redetect_params` handles a Radon front end. Python rejects it, C has no field for it. |
-| `ChessRing::Broad` | C `ct_chess_params_t.use_radius10`; Python and WASM `ChessRing`; schemas |
-| `nms_radius`, `min_cluster_size` | C `ct_chess_params_t`; Python and WASM `DetectionParams`; schemas |
-| `merge_radius` | C `ct_coarse_to_fine_params_t.merge_radius`; Python and WASM `ChessConfig`; schemas |
-| Pyramid level count, `min_size`, `refinement_radius` | C `ct_pyramid_params_t` and `ct_coarse_to_fine_params_t.refinement_radius`; Python `MultiscaleConfig`; WASM `MultiscaleConfig`; schemas; rustdoc of the params' `chess` field |
-| Saddle point `max_offset`, `det_margin`, `min_abs_det` | C `ct_saddle_point_config_t`; Python and WASM `SaddlePointConfig`; schemas |
-| `center_of_mass.radius` | C `ct_center_of_mass_config_t`; Python and WASM `CenterOfMassConfig`; schemas |
-| Position covariance (`uncertainty`, noise level) | Rust: the `Uncertainty` / `NoiseLevel` re-exports, `PositionCovariance` on `ChessCorner` and `LabeledCorner`, the σ and σ̂₀² fields of `DetectionQuality`, the noise level of ChArUco re-detection. C: `ct_chess_config_t.noise_sigma` / `uncertainty`, `position_covariance` on the corner structs, `ct_detection_quality_t`. Python `Uncertainty` and result fields; WASM types; schemas; the studio's and demo's ellipse layers; the accuracy suite's σ̂₀² columns and bounds; the book's uncertainty chapter and its links to the `chess-corners` one. |
-
-- **Done.** All of it is deprecated on our surfaces. Our code sets none of the
-  constants, with one exception (step 2). `git grep "allow(deprecated"` lists what
-  the move has to touch in Rust.
-- **Fix.**
-  1. Before 3.0, decide what a saved config with a removed key does: a clear
-     error naming the key, as Python gives for the keys moved in 2.0, rather than
-     serde's "unknown field". `ChessConfigInput` is the one place that reads it.
-  2. `redetect_params` of ChArUco sets `min_cluster_size = 1`. The constant 2 can
-     find a slightly different corner set, so the move takes the label-moving gate.
-  3. At 3.0: remove the fields from `ChessConfigInput`, the bindings, the schemas
-     and the studio and demo forms, and Python's `_FUTURE_CONSTANTS`; write the
-     migration guide.
-  4. C: every row but Radon removes a struct field, so do them in one major ABI
-     bump.
-  5. The photometric refiner fills `position_covariance` from its own fit
-     (`calib_targets::blur`). Decide whether the field stays for it alone, and
-     keep the local residual of `DetectionQuality`, which needs no covariance.

@@ -38,7 +38,7 @@ export interface GenerateForm {
   axial: number;
 }
 
-export type LayerId = "overlay" | "edges" | "labels" | "markers" | "circles" | "bits" | "ellipses";
+export type LayerId = "overlay" | "edges" | "labels" | "markers" | "circles" | "bits";
 
 export type RunState =
   | { status: "idle" }
@@ -62,8 +62,6 @@ export interface AppState {
   rev: number;
   run: RunState;
   layers: Record<LayerId, boolean>;
-  /** The ellipses are drawn this many times the 1-sigma size. */
-  ellipseScale: number;
   selectedId: string | null;
   gen: GenerateForm;
   /** The target last rendered, for the downloads. */
@@ -91,7 +89,6 @@ export type Action =
   | { type: "runFailed"; rev: number; message: string }
   | { type: "runCancelled" }
   | { type: "setLayer"; layer: LayerId; visible: boolean }
-  | { type: "setEllipseScale"; scale: number }
   | { type: "select"; id: string | null }
   | { type: "setGenerate"; patch: Partial<GenerateForm> }
   | { type: "setGenerateMedium"; medium: GenerateForm["medium"] }

@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use calib_targets_chessboard::{detect_corner_frame, ChessCorner};
+use calib_targets_chessboard::ChessCorner;
 use calib_targets_chessboard::{
     ChessboardCorner, ChessboardDetection, ChessboardDetector as ChessDetector,
 };
@@ -105,17 +105,12 @@ impl PuzzleBoardDetector {
     /// (a custom upstream, or one shared across detectors).
     ///
     /// The error and tie-breaking semantics are those of
-    /// [`Self::detect_with_corners`]. Running the corner pass itself, it also
-    /// knows the frame's noise level and records it on the result's
-    /// [`quality`](PuzzleBoardDetection::quality).
+    /// [`Self::detect_with_corners`].
     pub fn detect(
         &self,
         image: &GrayImageView<'_>,
     ) -> Result<PuzzleBoardDetection, PuzzleBoardDetectError> {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let mut result = self.detect_with_corners(image, &frame.corners)?;
-        result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        Ok(result)
+        self.detect_with_corners(image, &self.detect_corners(image))
     }
 
     /// Detect a PuzzleBoard in `image` using raw ChESS corner features.
@@ -175,12 +170,7 @@ impl PuzzleBoardDetector {
         Result<PuzzleBoardDetection, PuzzleBoardDetectError>,
         PuzzleBoardDiagnostics,
     ) {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let (mut result, diagnostics) = self.diagnose_with_corners(image, &frame.corners);
-        if let Ok(result) = &mut result {
-            result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        }
-        (result, diagnostics)
+        self.diagnose_with_corners(image, &self.detect_corners(image))
     }
 
     /// Detect a PuzzleBoard and additionally return per-call diagnostics
@@ -446,7 +436,6 @@ impl PuzzleBoardDetector {
             let target = master_target_position(master_i, master_j, self.params.board.cell_size);
             out_corners.push(
                 LabeledCorner::new(lc.position, lc.score)
-                    .with_position_covariance(lc.position_covariance)
                     .with_grid(Coord::new(master_i, master_j))
                     .with_id(id)
                     .with_target_position(target),

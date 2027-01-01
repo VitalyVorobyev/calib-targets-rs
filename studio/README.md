@@ -37,16 +37,12 @@ Conventions:
 
 ## Dependencies
 
-`@vitavision/overlays` `^0.3.0` carries `fromCalibTargets` and the `uncertainty` ellipses
-(lab-ui#137). Until it is published, link a local build without committing it: build it in the
-lab-ui checkout (`bun run build` in `packages/overlays`), `bun pm pack` it, and point a temporary
+`@vitavision/overlays` `^0.3.0` carries `fromCalibTargets` (lab-ui#137). Until it is published, link
+a local build without committing it: build it in the lab-ui checkout (`bun run build` in
+`packages/overlays`), `bun pm pack` it, and point a temporary
 `"@vitavision/overlays": "file:/path/to/vitavision-overlays-<version>.tgz"` at the tarball. Do not
 commit that edit to `package.json` or the resulting `bun.lock`; regenerate `bun.lock` once the
 package is published (`bun install --frozen-lockfile`, which CI runs, fails until then).
-
-Per-corner `position_covariance`, when the server reports it, draws as uncertainty ellipses, adds
-σ max to the corner inspector (press a corner), and enables the "Uncertainty ellipses" layer; without
-it the layer is listed as disabled.
 
 ## Design system
 

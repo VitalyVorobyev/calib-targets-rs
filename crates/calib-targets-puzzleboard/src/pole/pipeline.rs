@@ -36,9 +36,7 @@ use crate::detector::pipeline::{DecodeDiagSummary, NoPuzzleDiag, PuzzleDiagSink}
 use crate::detector::{PuzzleBoardDecodeInfo, PuzzleBoardScoringMode};
 #[cfg(feature = "diagnostics")]
 use crate::diagnostics::PuzzleBoardDiagnostics;
-use calib_targets_chessboard::{
-    detect_corner_frame, ChessCorner, ChessboardCorner, ChessboardDetector,
-};
+use calib_targets_chessboard::{ChessCorner, ChessboardCorner, ChessboardDetector};
 use calib_targets_core::{Coord, GrayImageView, LabeledCorner};
 
 /// Detects PuzzlePole targets.
@@ -92,17 +90,12 @@ impl PuzzlePoleDetector {
 
     /// Detect a pole in an image.
     ///
-    /// [`Self::detect_with_corners`] over this detector's own corner pass,
-    /// whose noise level it records on the result's
-    /// [`quality`](PuzzlePoleDetection::quality).
+    /// [`Self::detect_with_corners`] over this detector's own corner pass.
     pub fn detect(
         &self,
         image: &GrayImageView<'_>,
     ) -> Result<PuzzlePoleDetection, PuzzlePoleDetectError> {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let mut result = self.detect_with_corners(image, &frame.corners)?;
-        result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        Ok(result)
+        self.detect_with_corners(image, &self.detect_corners(image))
     }
 
     /// Detect a pole from an already-computed corner cloud.
@@ -129,12 +122,7 @@ impl PuzzlePoleDetector {
         Result<PuzzlePoleDetection, PuzzlePoleDetectError>,
         PuzzleBoardDiagnostics,
     ) {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let (mut result, diagnostics) = self.diagnose_with_corners(image, &frame.corners);
-        if let Ok(result) = &mut result {
-            result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        }
-        (result, diagnostics)
+        self.diagnose_with_corners(image, &self.detect_corners(image))
     }
 
     /// Detect a pole from a pre-detected corner cloud and return per-call
@@ -301,10 +289,13 @@ impl PuzzlePoleDetector {
             // where the two coordinates meet. Subtracting earlier would rotate
             // `map_a` by `start_row mod 3` and corrupt every vertical dot.
             let cyclic = (master.v - spec.start_row as i32).rem_euclid(period);
-            out.push(
-                PuzzlePoleCorner::new(spec, lc.position, axial as u32, cyclic as u32, lc.score)
-                    .with_position_covariance(lc.position_covariance),
-            );
+            out.push(PuzzlePoleCorner::new(
+                spec,
+                lc.position,
+                axial as u32,
+                cyclic as u32,
+                lc.score,
+            ));
         }
 
         // **Injectivity.** A wrapped pole cannot present a corner twice -- the

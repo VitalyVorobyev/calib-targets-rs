@@ -42,8 +42,9 @@ pub fn diagnose_charuco(
 /// [`detect_charuco_with_corners`](super::detect_charuco_with_corners) + per-component diagnostics.
 ///
 /// `corners` is taken as given; of [`params.chess`](charuco::CharucoParams::chess)
-/// only the uncertainty settings are read (see [`detect_charuco_with_corners`](super::detect_charuco_with_corners)). `None` diagnostics means detector construction failed, so
-/// the pipeline never ran — see [`diagnose_charuco`].
+/// only the refiner is read (see [`detect_charuco_with_corners`](super::detect_charuco_with_corners)).
+/// `None` diagnostics means detector construction failed, so the pipeline never ran — see
+/// [`diagnose_charuco`].
 #[cfg(feature = "diagnostics")]
 pub fn diagnose_charuco_with_corners(
     img: &core::GrayImageView<'_>,

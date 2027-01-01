@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { Badge, Empty, SegmentedControl, Select, cn } from "@vitavision/ui";
 import { api } from "../api/client";
-import type { BaselineCorner, DetectResponse, EngineReq, OrientationMethodReq } from "../api/types";
+import type { BaselineCorner, DetectResponse, EngineReq, OrientationMethod } from "../api/types";
 import { TargetOverlay, type TargetHit } from "@vitavision/overlays";
 import type { StageLayer, StageView } from "@vitavision/stage2d";
 import { useDebounced } from "../hooks/useDebounced";
@@ -24,12 +24,12 @@ const COMMON_COLOR = AB_COLORS.common;
 
 interface Slot {
   engine: EngineReq;
-  orientationMethod: OrientationMethodReq;
+  orientation: OrientationMethod;
 }
 
 const DEFAULT_A: Slot = {
   engine: "pipeline",
-  orientationMethod: "ring_fit",
+  orientation: "ring_fit",
 };
 
 const DEFAULT_B: Slot = { ...DEFAULT_A };
@@ -48,7 +48,7 @@ function useSlotDetect(label: string, slot: Slot) {
       api.detect({
         label,
         engine: debounced.engine,
-        orientation_method: debounced.orientationMethod,
+        orientation: debounced.orientation,
         compare_baseline: true,
       }),
   });
@@ -341,8 +341,8 @@ function SlotControls({
   const body = (
     <>
       {sel("engine", slot.engine, ["pipeline", "grid"], (v) => onSlot({ ...slot, engine: v as EngineReq }))}
-      {sel("axis fit", slot.orientationMethod, ["ring_fit", "disk_fit"], (v) =>
-        onSlot({ ...slot, orientationMethod: v as OrientationMethodReq }),
+      {sel("axis fit", slot.orientation, ["ring_fit", "disk_fit"], (v) =>
+        onSlot({ ...slot, orientation: v as OrientationMethod }),
       )}
     </>
   );

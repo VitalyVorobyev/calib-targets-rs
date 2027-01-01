@@ -33,7 +33,6 @@ import type {
   LabeledCorner,
   MarkerBoardCorner,
   PhotometricFitOptions,
-  PositionCovariance,
   PuzzleBoardCorner,
   PuzzleBoardDecodeInfo,
   PuzzleBoardDetection,
@@ -47,7 +46,6 @@ import type {
   RefinedDetection,
   DetectionWithDiagnostics,
   Point3,
-  DetectionStrategy,
   ImageRefiner,
   MarkerBoardSpec,
   MarkerCircleSpec,
@@ -56,8 +54,8 @@ import type {
   PrintableTargetDocument,
   ScreenTargetBundle,
   ScreenTargetMetadata,
+  SearchScale,
   RenderOptions,
-  SaddlePointConfig,
 } from "./typescript-extras";
 
 // The printable document the WASM `render_target_bundle_json` accepts, in the
@@ -187,94 +185,37 @@ export const detectorCharucoBoard: CharucoBoardSpec = {
   border_bits: 2,
 };
 
-const saddle: SaddlePointConfig = {
-  radius: 2,
-  det_margin: 1e-3,
-  max_offset: 1.5,
-  min_abs_det: 1e-4,
-};
-
-// The image refiner is a single-key tagged object.
-export const saddleRefiner: ImageRefiner = { saddle_point: saddle };
-
-// The workspace default ChESS config, key for key as `default_chess_config()`
-// returns it: the saddle-point refiner, which keeps the center of mass for the
-// corners it rejects, and no position covariance.
+// The workspace default corner config, key for key as `default_chess_config()`
+// returns it.
 export const defaultChessConfig: ChessConfig = {
-  strategy: {
-    chess: {
-      ring: "canonical",
-      center_of_mass: { radius: 2 },
-      on_refiner_reject: "keep_center_of_mass",
-    },
-  },
   threshold: 15.0,
-  detection: { nms_radius: 2, min_cluster_size: 2 },
-  multiscale: "single_scale",
-  upscale: "disabled",
-  orientation_method: "ring_fit",
-  merge_radius: 3.0,
-  refiner: saddleRefiner,
-  uncertainty: "off",
+  scale: "full",
+  refiner: { saddle_point: { radius: 2, on_reject: "keep_center_of_mass" } },
+  orientation: "ring_fit",
 };
 
-// `refiner` and `uncertainty` are optional, so a config that leaves them out
-// still type-checks; it also exercises the payload-carrying variants.
-export const minimalChessConfig: ChessConfig = {
-  strategy: { chess: { ring: "broad", center_of_mass: { radius: 3 } } },
-  threshold: 8.0,
-  detection: { nms_radius: 3, min_cluster_size: 2 },
-  multiscale: { pyramid: { levels: 3, min_size: 128, refinement_radius: 3 } },
-  upscale: { fixed: 2 },
-  orientation_method: null,
-  merge_radius: 3.0,
-};
-
-// Every uncertainty variant: off, and propagated with an estimated or a known
-// noise level.
-export const covarianceConfigs: ChessConfig[] = [
-  { ...defaultChessConfig, refiner: null, uncertainty: "off" },
-  { ...defaultChessConfig, uncertainty: { propagated: { noise: "estimate" } } },
-  { ...defaultChessConfig, uncertainty: { propagated: { noise: { known: 2.0 } } } },
+// Every key may be left out, the optional stages may be `null`, and `on_reject`
+// has a default.
+const ownRefiner: ImageRefiner = { saddle_point: { radius: 3 } };
+const scales: SearchScale[] = ["half", "full", "double", "triple", "quadruple"];
+export const chessConfigs: ChessConfig[] = [
+  {},
+  { refiner: null, orientation: null },
+  { refiner: ownRefiner, orientation: "disk_fit" },
+  ...scales.map((scale) => ({ scale })),
 ];
 
-// The Radon strategy, with both peak-fit modes.
-export const radonStrategies: DetectionStrategy[] = [
-  {
-    radon: {
-      ray_radius: 4,
-      image_upsample: 2,
-      response_blur_radius: 1,
-      peak_fit: "gaussian",
-    },
-  },
-  {
-    radon: {
-      ray_radius: 4,
-      image_upsample: 2,
-      response_blur_radius: 1,
-      peak_fit: "parabolic",
-    },
-  },
-];
-
-// Corner shapes carry a per-corner position covariance (px²), `null` when the
-// detector measured none. A hand-built input corner may omit it.
-const cov: PositionCovariance = { xx: 0.01, xy: -0.002, yy: 0.012 };
 const axes: Corner["axes"] = [
   { angle: 0.1, fit_std_error: 0.01 },
   { angle: 1.67, fit_std_error: 0.01 },
 ];
-export const measuredCorner: Corner = {
+export const corner: Corner = {
   position: [10.5, 20.25],
-  position_covariance: cov,
   axes,
   strength: 120.0,
 };
-export const handBuiltCorner: Corner = { position: [1, 2], axes, strength: 30.0 };
 export const labeledCorner: LabeledCorner = {
   position: [10.5, 20.25],
-  position_covariance: null,
   grid: { u: 1, v: 2 },
   id: null,
   target_position: null,
@@ -282,14 +223,12 @@ export const labeledCorner: LabeledCorner = {
 };
 export const chessboardCorner: ChessboardCorner = {
   position: [10.5, 20.25],
-  position_covariance: cov,
   grid: { u: 0, v: 0 },
   input_index: 3,
   score: 0.9,
 };
 export const charucoCorner: CharucoCorner = {
   position: [10.5, 20.25],
-  position_covariance: cov,
   grid: { u: 1, v: 1 },
   id: 0,
   target_position: [20, 20],
@@ -297,7 +236,6 @@ export const charucoCorner: CharucoCorner = {
 };
 export const markerBoardCorner: MarkerBoardCorner = {
   position: [10.5, 20.25],
-  position_covariance: null,
   grid: { u: 1, v: 1 },
   id: 4,
   target_position: null,
@@ -305,34 +243,20 @@ export const markerBoardCorner: MarkerBoardCorner = {
 };
 export const puzzleBoardCorner: PuzzleBoardCorner = {
   position: [10.5, 20.25],
-  position_covariance: cov,
   grid: { u: 18, v: 219 },
   id: 109737,
   target_position: [90, 1095],
   score: 0.9,
 };
 
-// Every detection result carries its localization quality; unavailable
-// statistics are `null`, counts are numbers.
+// Every detection result carries its quality; the residual of no corner is `null`.
 export const quality: DetectionQuality = {
-  noise_sigma: 1.4,
-  covariance_coverage: 1.0,
-  median_sigma_px: 0.12,
-  p95_sigma_px: 0.2,
   local_residual_count: 40,
   local_residual_rms_px: 0.25,
-  variance_factor_count: 40,
-  variance_factor: 1.3,
 };
 export const unmeasured: DetectionQuality = {
-  noise_sigma: null,
-  covariance_coverage: 0,
-  median_sigma_px: null,
-  p95_sigma_px: null,
   local_residual_count: 0,
   local_residual_rms_px: null,
-  variance_factor_count: 0,
-  variance_factor: null,
 };
 export const chessboardDetection: ChessboardDetection = {
   corners: [chessboardCorner],
@@ -382,7 +306,6 @@ export const puzzlePoleParams: PuzzlePoleParams = {
 
 export const puzzlePoleCorner: PuzzlePoleCorner = {
   position: [10.5, 20.25],
-  position_covariance: cov,
   grid: { u: 3, v: 4 },
   id: 42,
   surface_position: [60.0, 80.0],
@@ -414,7 +337,6 @@ export const puzzlePoleDetection: PuzzlePoleDetection = {
   },
   decode: puzzlePoleDecodeInfo,
   spec: puzzlePoleSpec,
-  quality,
 };
 
 export const puzzlePoleDiagnoseResult: DetectionWithDiagnostics<
@@ -487,7 +409,6 @@ const sampleCornerBlur: CornerBlur = {
 
 const sampleCornerFit: CornerPhotometricFit = {
   position: [120.5, 84.25],
-  position_covariance: cov,
   axes: [
     { angle: 0.0, fit_std_error: 0.002 },
     { angle: Math.PI / 2, fit_std_error: 0.002 },
@@ -522,7 +443,6 @@ export const sampleRefinement: BoardPhotometricRefinement = {
 
 const samplePuzzleCorner: PuzzleBoardCorner = {
   position: [120.5, 84.25],
-  position_covariance: cov,
   grid: { u: 2, v: 3 },
   id: 7,
   target_position: [6.4, 9.6],

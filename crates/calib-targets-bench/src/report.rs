@@ -36,34 +36,20 @@ pub struct PerImageReport {
     /// written before this field existed still deserialize.
     #[serde(default)]
     pub structural_precision: StructuralPrecision,
-    /// The detection's localization-quality summary (noise level, covariance
-    /// coverage and σ, local leave-one-out residual and variance factor).
+    /// The detection's localization-quality summary (the local residual).
     /// Report-only: never compared against the baseline. `None` when there
     /// was no detection or the engine reports none.
     #[serde(default)]
     pub quality: Option<DetectionQuality>,
 }
 
-/// Per-dataset aggregate of the per-image [`DetectionQuality`] fields: the
-/// median over the images that report each one, and how many do.
+/// Per-dataset aggregate of the per-image [`DetectionQuality`].
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct QualitySummary {
     /// Images whose detection carries a quality summary.
     pub images: usize,
-    /// Median frame noise level (gray levels), over images that know it.
-    pub noise_sigma: Option<f32>,
-    /// Images with a known noise level.
-    pub noise_known: usize,
-    /// Median covariance coverage.
-    pub covariance_coverage: Option<f32>,
-    /// Median of the per-image median σ (px).
-    pub median_sigma_px: Option<f32>,
     /// Median per-image local leave-one-out residual RMS (px).
     pub local_residual_rms_px: Option<f32>,
-    /// Median per-image robust variance factor.
-    pub variance_factor: Option<f32>,
-    /// Images with a variance factor.
-    pub variance_factor_images: usize,
 }
 
 impl QualitySummary {
@@ -73,23 +59,14 @@ impl QualitySummary {
             .iter()
             .filter_map(|r| r.quality.as_ref())
             .collect();
-        let pick = |f: &dyn Fn(&DetectionQuality) -> Option<f32>| -> (Option<f32>, usize) {
-            let mut v: Vec<f32> = rows.iter().filter_map(|q| f(q)).collect();
-            let n = v.len();
-            v.sort_by(f32::total_cmp);
-            (v.get(n / 2).copied(), n)
-        };
-        let (noise_sigma, noise_known) = pick(&|q| q.noise_sigma);
-        let (variance_factor, variance_factor_images) = pick(&|q| q.variance_factor);
+        let mut rms: Vec<f32> = rows
+            .iter()
+            .filter_map(|q| q.local_residual_rms_px)
+            .collect();
+        rms.sort_by(f32::total_cmp);
         Self {
             images: rows.len(),
-            noise_sigma,
-            noise_known,
-            covariance_coverage: pick(&|q| Some(q.covariance_coverage)).0,
-            median_sigma_px: pick(&|q| q.median_sigma_px).0,
-            local_residual_rms_px: pick(&|q| q.local_residual_rms_px).0,
-            variance_factor,
-            variance_factor_images,
+            local_residual_rms_px: rms.get(rms.len() / 2).copied(),
         }
     }
 }

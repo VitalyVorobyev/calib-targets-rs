@@ -9,12 +9,12 @@ use super::*;
 use crate::detectors::{
     ct_charuco_detect_args_t, ct_charuco_detect_buffers_t, ct_charuco_detector_create,
     ct_charuco_detector_destroy, ct_charuco_detector_detect, ct_charuco_detector_diagnose_json,
-    ct_chessboard_detect_args_t, ct_chessboard_detect_buffers_t, ct_chessboard_detector_create,
-    ct_chessboard_detector_destroy, ct_chessboard_detector_detect, ct_marker_board_detect_args_t,
-    ct_marker_board_detect_buffers_t, ct_marker_board_detector_create,
-    ct_marker_board_detector_destroy, ct_marker_board_detector_detect,
-    ct_marker_board_detector_diagnose_json, ct_puzzleboard_detect_args_t,
-    ct_puzzleboard_detect_buffers_t, ct_puzzleboard_detector_create,
+    ct_chess_config_init_default, ct_chessboard_detect_args_t, ct_chessboard_detect_buffers_t,
+    ct_chessboard_detector_create, ct_chessboard_detector_destroy, ct_chessboard_detector_detect,
+    ct_marker_board_detect_args_t, ct_marker_board_detect_buffers_t,
+    ct_marker_board_detector_create, ct_marker_board_detector_destroy,
+    ct_marker_board_detector_detect, ct_marker_board_detector_diagnose_json,
+    ct_puzzleboard_detect_args_t, ct_puzzleboard_detect_buffers_t, ct_puzzleboard_detector_create,
     ct_puzzleboard_detector_destroy, ct_puzzleboard_detector_detect,
     ct_puzzleboard_detector_diagnose_json,
 };
@@ -60,45 +60,6 @@ fn last_error_string() -> String {
         .to_string()
 }
 
-fn default_refiner() -> ct_refiner_config_t {
-    ct_refiner_config_t {
-        kind: CT_REFINER_KIND_SADDLE_POINT,
-        center_of_mass: ct_center_of_mass_config_t { radius: 2 },
-        saddle_point: ct_saddle_point_config_t {
-            radius: 2,
-            det_margin: 1e-3,
-            max_offset: 1.5,
-            min_abs_det: 1e-4,
-        },
-    }
-}
-
-fn default_shared_chess_config() -> ct_chess_config_t {
-    ct_chess_config_t {
-        params: ct_chess_params_t {
-            use_radius10: CT_FALSE,
-            threshold: 15.0,
-            nms_radius: 2,
-            min_cluster_size: 2,
-            refiner: default_refiner(),
-        },
-        multiscale: ct_coarse_to_fine_params_t {
-            pyramid: ct_pyramid_params_t {
-                num_levels: 1,
-                min_size: 128,
-            },
-            refinement_radius: 3,
-            merge_radius: 3.0,
-        },
-        upscale: ct_upscale_config_t {
-            mode: CT_UPSCALE_MODE_DISABLED,
-            factor: 2,
-        },
-        noise_sigma: ct_optional_f32_t::none(),
-        uncertainty: CT_UNCERTAINTY_OFF,
-    }
-}
-
 fn chessboard_params_with_strength(strength: f32) -> ct_chessboard_params_t {
     let mut p = chessboard_params_default_values();
     p.min_corner_strength = strength;
@@ -107,14 +68,14 @@ fn chessboard_params_with_strength(strength: f32) -> ct_chessboard_params_t {
 
 fn chessboard_config_mid_png() -> ct_chessboard_detector_config_t {
     ct_chessboard_detector_config_t {
-        chess: default_shared_chess_config(),
+        chess: chess_config_default_values(),
         chessboard: chessboard_params_with_strength(0.5),
     }
 }
 
 fn charuco_config_small_png() -> ct_charuco_detector_config_t {
     ct_charuco_detector_config_t {
-        chess: default_shared_chess_config(),
+        chess: chess_config_default_values(),
         detector: ct_charuco_detector_params_t {
             px_per_square: 60.0,
             chessboard: chessboard_params_default_values(),
@@ -137,7 +98,7 @@ fn charuco_config_small_png() -> ct_charuco_detector_config_t {
 
 fn marker_board_config_crop_png() -> ct_marker_board_detector_config_t {
     ct_marker_board_detector_config_t {
-        chess: default_shared_chess_config(),
+        chess: chess_config_default_values(),
         detector: ct_marker_board_params_t {
             board: ct_marker_board_layout_t {
                 rows: 22,
@@ -179,13 +140,8 @@ fn marker_board_config_crop_png() -> ct_marker_board_detector_config_t {
 }
 
 fn puzzleboard_config_small_png() -> ct_puzzleboard_detector_config_t {
-    let mut chess = default_shared_chess_config();
-    // Absolute floor now (chess-corners 1.0 dropped relative thresholding for
-    // the ChESS strategy); matches the workspace production default.
-    chess.params.threshold = 15.0;
-    chess.params.nms_radius = 3;
     ct_puzzleboard_detector_config_t {
-        chess,
+        chess: chess_config_default_values(),
         detector: ct_puzzleboard_params_t {
             chessboard: chessboard_params_with_strength(0.1),
             board: ct_puzzleboard_spec_t {
@@ -213,104 +169,50 @@ fn puzzleboard_config_small_png() -> ct_puzzleboard_detector_config_t {
 }
 
 #[test]
-fn shared_chess_config_converts_upscale_settings() {
-    let mut config = default_shared_chess_config();
-    config.upscale = ct_upscale_config_t {
-        mode: CT_UPSCALE_MODE_FIXED,
-        factor: 2,
-    };
+fn chess_config_init_default_is_the_workspace_default() {
+    use calib_targets::detect::{OnReject, OrientationMethod, SaddlePoint, SearchScale};
 
-    let converted = convert::convert_chess_config(&config).unwrap();
-    assert_eq!(converted.upscale, chess_corners::UpscaleConfig::fixed(2));
-    assert_eq!(converted.upscale.effective_factor(), 2);
-}
+    let mut config = ct_chess_config_t::default();
+    unsafe { ct_chess_config_init_default(&mut config) };
+    let default = calib_targets::detect::default_chess_config();
+    assert_eq!(convert::convert_chess_config(&config).unwrap(), default);
 
-#[test]
-fn shared_chess_config_rejects_invalid_upscale_factor() {
-    let mut config = default_shared_chess_config();
-    config.upscale = ct_upscale_config_t {
-        mode: CT_UPSCALE_MODE_FIXED,
-        factor: 1,
-    };
-
-    assert!(convert::convert_chess_config(&config).is_err());
-}
-
-#[test]
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
-fn shared_chess_config_zero_initialised_uncertainty_is_the_default() {
-    // A C caller that `memset`s the uncertainty fields gets the workspace
-    // default: no covariance.
-    assert_eq!(CT_UNCERTAINTY_OFF, 0);
-    let converted = convert::convert_chess_config(&default_shared_chess_config()).unwrap();
-    assert_eq!(converted.uncertainty, chess_corners::Uncertainty::Off);
-    assert_eq!(converted, calib_targets::detect::default_chess_config());
-}
-
-#[test]
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
-fn shared_chess_config_converts_uncertainty_settings() {
-    use chess_corners::{NoiseLevel, Uncertainty};
-
-    let mut config = default_shared_chess_config();
-    config.uncertainty = CT_UNCERTAINTY_PROPAGATED;
-    let converted = convert::convert_chess_config(&config).unwrap();
+    config.threshold = 30.0;
+    config.scale = CT_SCALE_DOUBLE;
+    config.refiner_radius = 3;
+    config.on_reject = CT_ON_REJECT_DROP;
+    config.orientation = CT_ORIENTATION_DISK_FIT;
     assert_eq!(
-        converted.uncertainty,
-        Uncertainty::Propagated {
-            noise: NoiseLevel::Estimate
-        }
+        convert::convert_chess_config(&config).unwrap(),
+        default
+            .with_threshold(30.0)
+            .with_scale(SearchScale::Double)
+            .with_refiner(SaddlePoint::new(3).with_on_reject(OnReject::Drop))
+            .with_orientation(OrientationMethod::DiskFit)
     );
 
-    config.noise_sigma = ct_optional_f32_t::some(2.5);
+    config.refiner = CT_IMAGE_REFINER_NONE;
+    config.orientation = CT_ORIENTATION_NONE;
     let converted = convert::convert_chess_config(&config).unwrap();
-    assert_eq!(
-        converted.uncertainty,
-        Uncertainty::Propagated {
-            noise: NoiseLevel::Known(2.5)
-        }
-    );
-
-    // A noise level with the covariance off would be silently ignored.
-    config.uncertainty = CT_UNCERTAINTY_OFF;
-    assert!(convert::convert_chess_config(&config).is_err());
+    assert!(converted.refiner.is_none() && converted.orientation.is_none());
 }
 
 #[test]
-fn shared_chess_config_converts_the_refiner_kind() {
-    let mut config = default_shared_chess_config();
-    let converted = convert::convert_chess_config(&config).unwrap();
-    assert!(matches!(
-        converted.refiner,
-        Some(chess_corners::ImageRefiner::SaddlePoint(_))
-    ));
-
-    config.params.refiner.kind = CT_REFINER_KIND_CENTER_OF_MASS;
-    let converted = convert::convert_chess_config(&config).unwrap();
-    assert_eq!(
-        converted,
-        calib_targets::detect::default_chess_config().without_refiner()
-    );
-
-    // The retired Förstner tag is no longer a valid refiner.
-    config.params.refiner.kind = 2;
-    assert!(convert::convert_chess_config(&config).is_err());
-}
-
-#[test]
-fn shared_chess_config_rejects_invalid_uncertainty_settings() {
-    let mut config = default_shared_chess_config();
-    config.uncertainty = 7;
-    assert!(convert::convert_chess_config(&config).is_err());
-
-    for sigma in [-1.0, f32::NAN, f32::INFINITY] {
-        let mut config = default_shared_chess_config();
-        config.uncertainty = CT_UNCERTAINTY_PROPAGATED;
-        config.noise_sigma = ct_optional_f32_t::some(sigma);
-        assert!(
-            convert::convert_chess_config(&config).is_err(),
-            "noise_sigma {sigma} must be rejected"
-        );
+fn chess_config_rejects_invalid_values() {
+    let invalid: [fn(&mut ct_chess_config_t); 8] = [
+        |c| *c = ct_chess_config_t::default(),
+        |c| c.threshold = -1.0,
+        |c| c.threshold = f32::NAN,
+        |c| c.scale = 6,
+        |c| c.refiner = 2,
+        |c| c.refiner_radius = 0,
+        |c| c.on_reject = 2,
+        |c| c.orientation = 3,
+    ];
+    for (k, change) in invalid.into_iter().enumerate() {
+        let mut config = chess_config_default_values();
+        change(&mut config);
+        assert!(convert::convert_chess_config(&config).is_err(), "case {k}");
     }
 }
 
@@ -381,10 +283,7 @@ fn gray_image_validation_rejects_invalid_inputs() {
 
 #[test]
 fn chessboard_detect_supports_query_and_copy() {
-    let mut config = chessboard_config_mid_png();
-    // Opt into the position covariance (off by default) so the per-corner
-    // covariance and the quality summary are populated.
-    config.chess.uncertainty = CT_UNCERTAINTY_PROPAGATED;
+    let config = chessboard_config_mid_png();
     let mut detector = ptr::null_mut();
     let status = unsafe { ct_chessboard_detector_create(&config, &mut detector) };
     assert_eq!(status, ct_status_t::CT_STATUS_OK);
@@ -433,33 +332,17 @@ fn chessboard_detect_supports_query_and_copy() {
     input_indices.sort_unstable();
     input_indices.dedup();
     assert_eq!(input_indices.len(), corners.len());
-    // With the covariance on, every labelled corner of this lossless frame
-    // carries a positive-definite position covariance.
-    assert!(corners.iter().all(|corner| {
-        let c = corner.position_covariance;
-        corner.has_position_covariance == CT_TRUE
-            && c.xx > 0.0
-            && c.yy > 0.0
-            && c.xx * c.yy - c.xy * c.xy > 0.0
-    }));
-    // The result header carries the detection's quality, with the frame's
-    // noise level (the FFI detector runs the corner pass itself).
+    // The result header carries the detection's quality.
     let q = result.quality;
-    assert_eq!(q.noise_sigma.has_value, CT_TRUE);
-    assert_eq!(q.covariance_coverage, 1.0);
-    assert_eq!(q.median_sigma_px.has_value, CT_TRUE);
-    assert!(q.p95_sigma_px.value >= q.median_sigma_px.value);
     assert!(q.local_residual_count > 0 && q.local_residual_count <= corners.len());
-    assert_eq!(q.variance_factor_count, q.local_residual_count);
-    assert_eq!(q.variance_factor.has_value, CT_TRUE);
-    assert!(q.variance_factor.value > 0.0);
+    assert!(q.local_residual_rms_px.value > 0.0);
 
     unsafe { ct_chessboard_detector_destroy(detector) };
 }
 
 #[test]
 fn detection_quality_converter_maps_every_field() {
-    use calib_targets::core::{Coord, DetectionQuality, LabeledCorner, PositionCovariance};
+    use calib_targets::core::{Coord, DetectionQuality, LabeledCorner};
     let corners: Vec<LabeledCorner> = (0..25)
         .map(|k| {
             let (u, v) = (k % 5, k / 5);
@@ -467,63 +350,17 @@ fn detection_quality_converter_maps_every_field() {
             let wobble = if (u + v) % 2 == 0 { 0.05 } else { -0.05 };
             LabeledCorner::new([u as f32 * 10.0 + wobble, v as f32 * 10.0].into(), 1.0)
                 .with_grid(Coord::new(u, v))
-                .with_position_covariance(PositionCovariance::new(0.01, 0.0, 0.01))
         })
         .collect();
-    let q = DetectionQuality::from_corners(&corners).with_noise_sigma(2.0);
+    let q = DetectionQuality::from_corners(&corners);
     let out = crate::convert::detection_quality_to_ffi(&q);
-    assert_eq!(out.noise_sigma, ct_optional_f32_t::some(2.0));
-    assert_eq!(out.covariance_coverage, 1.0);
-    assert_eq!(out.median_sigma_px, ct_optional_f32_t::some(0.1));
-    assert_eq!(out.p95_sigma_px, ct_optional_f32_t::some(0.1));
     assert_eq!(out.local_residual_count, 9);
-    assert_eq!(out.variance_factor_count, 9);
     assert_eq!(
         out.local_residual_rms_px,
         ct_optional_f32_t::some(q.local_residual_rms_px.unwrap())
     );
-    assert_eq!(
-        out.variance_factor,
-        ct_optional_f32_t::some(q.variance_factor.unwrap())
-    );
     let empty = crate::convert::detection_quality_to_ffi(&DetectionQuality::default());
     assert_eq!(empty, ct_detection_quality_t::default());
-}
-
-#[test]
-fn corner_converters_carry_position_covariance() {
-    use calib_targets::chessboard::ChessboardCorner;
-    use calib_targets::core::{Coord, LabeledCorner, PositionCovariance};
-
-    let cov = PositionCovariance::new(0.0123, -0.0045, 0.0456);
-    let labeled = LabeledCorner::new([1.5, 2.5].into(), 0.7).with_position_covariance(cov);
-    let out = labeled_corner_to_ffi(&labeled);
-    assert_eq!(out.has_position_covariance, CT_TRUE);
-    assert_eq!(
-        (
-            out.position_covariance.xx.to_bits(),
-            out.position_covariance.xy.to_bits(),
-            out.position_covariance.yy.to_bits()
-        ),
-        (cov.xx.to_bits(), cov.xy.to_bits(), cov.yy.to_bits())
-    );
-    let bare = labeled_corner_to_ffi(&LabeledCorner::new([1.5, 2.5].into(), 0.7));
-    assert_eq!(bare.has_position_covariance, CT_FALSE);
-    assert_eq!(
-        bare.position_covariance,
-        ct_position_covariance_t::default()
-    );
-
-    let chess = ChessboardCorner::new([3.0, 4.0].into(), Coord::new(1, 2), 9, 0.5)
-        .with_position_covariance(cov);
-    let out = chessboard_corner_to_ffi(&chess);
-    assert_eq!(out.has_position_covariance, CT_TRUE);
-    assert_eq!(out.position_covariance.yy, cov.yy);
-    let chess = ChessboardCorner::new([3.0, 4.0].into(), Coord::new(1, 2), 9, 0.5);
-    assert_eq!(
-        chessboard_corner_to_ffi(&chess).has_position_covariance,
-        CT_FALSE
-    );
 }
 
 #[test]
@@ -550,8 +387,7 @@ fn puzzleboard_create_rejects_invalid_board_size() {
 
 #[test]
 fn charuco_detect_supports_query_and_copy() {
-    let mut config = charuco_config_small_png();
-    config.chess.uncertainty = CT_UNCERTAINTY_PROPAGATED;
+    let config = charuco_config_small_png();
     let mut detector = ptr::null_mut();
     let status = unsafe { ct_charuco_detector_create(&config, &mut detector) };
     assert_eq!(status, ct_status_t::CT_STATUS_OK);
@@ -600,15 +436,6 @@ fn charuco_detect_supports_query_and_copy() {
             && corner.id.has_value == CT_TRUE
             && corner.has_target_position == CT_TRUE
     }));
-    let with_cov = corners
-        .iter()
-        .filter(|corner| corner.has_position_covariance == CT_TRUE)
-        .count();
-    assert!(
-        with_cov * 10 >= corners.len() * 9,
-        "{with_cov} of {}",
-        corners.len()
-    );
     assert!(markers
         .iter()
         .all(|marker| marker.has_corners_img == CT_TRUE));

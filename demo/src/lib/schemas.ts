@@ -17,13 +17,7 @@ export const CHESS_UI: UiSchema = {
     {
       id: "corners",
       title: "Corner detection",
-      fields: ["threshold", "strategy", "refiner", "upscale", "orientation_method"],
-    },
-    {
-      id: "uncertainty",
-      title: "Position uncertainty",
-      hint: "Per-corner covariance; off by default. While upscaling it needs the refiner.",
-      fields: ["uncertainty"],
+      fields: ["threshold", "scale", "refiner", "orientation"],
     },
   ],
 };

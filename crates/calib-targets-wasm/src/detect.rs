@@ -19,7 +19,7 @@ use crate::{
 
 /// Detect ChESS corners in a grayscale image.
 ///
-/// Returns an array of `{ position: [x, y], orientation, strength }`.
+/// Returns an array of `{ position: [x, y], axes, strength }`.
 #[wasm_bindgen]
 pub fn detect_corners(
     width: u32,
@@ -53,15 +53,9 @@ pub fn detect_chessboard(
     let cb_params: ChessboardParams = from_js(params)?;
     let chess = resolve_chess_cfg(chess_cfg)?;
 
-    // The frame's noise level goes onto the result's `quality`, which the
-    // corner-cloud detector cannot know.
-    let frame = calib_targets_chessboard::detect_corner_frame(&view, &chess);
+    let corners = calib_targets_chessboard::detect_corners(&view, &chess);
     let detector = ChessDetector::new(cb_params).map_err(|e| JsError::new(&e.to_string()))?;
-    let result = detector.detect(&frame.corners).map(|mut d| {
-        d.quality = d.quality.with_noise_sigma(frame.noise_sigma);
-        d
-    });
-    to_js(&result)
+    to_js(&detector.detect(&corners))
 }
 
 /// Detect all chessboard components in a grayscale image.
@@ -83,13 +77,9 @@ pub fn detect_chessboard_all(
     let cb_params: ChessboardParams = from_js(params)?;
     let chess = resolve_chess_cfg(chess_cfg)?;
 
-    let frame = calib_targets_chessboard::detect_corner_frame(&view, &chess);
+    let corners = calib_targets_chessboard::detect_corners(&view, &chess);
     let detector = ChessDetector::new(cb_params).map_err(|e| JsError::new(&e.to_string()))?;
-    let mut results = detector.detect_all(&frame.corners);
-    for d in &mut results {
-        d.quality = d.quality.with_noise_sigma(frame.noise_sigma);
-    }
-    to_js(&results)
+    to_js(&detector.detect_all(&corners))
 }
 
 // ---------------------------------------------------------------------------

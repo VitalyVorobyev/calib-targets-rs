@@ -30,7 +30,7 @@ import {
   type DetectResponse,
   type DiagnoseAlgorithm,
   type EngineReq,
-  type OrientationMethodReq,
+  type OrientationMethod,
 } from "../api/types";
 import { ConfigEditor } from "../components/ConfigEditor";
 import { DiagnosePanel } from "../components/DiagnosePanel";
@@ -41,7 +41,7 @@ import { useDebounced } from "../hooks/useDebounced";
 import { useImageSize } from "../hooks/useImageSize";
 import { eyebrow, quietLink } from "../theme/classes";
 import { CornerInspector } from "../viewer/CornerInspector";
-import { cornerOfId, describeCorner, hasCovariance, targetDetectionOf } from "../viewer/detection";
+import { cornerOfId, describeCorner, targetDetectionOf } from "../viewer/detection";
 import {
   BaselineDiffLayers,
   DEFAULT_VISIBILITY,
@@ -52,11 +52,11 @@ import {
   type LayerId,
   type Visibility,
 } from "../viewer/layers";
-import { StageNote, StudioStage, useHoverText } from "../viewer/StudioStage";
+import { StudioStage, useHoverText } from "../viewer/StudioStage";
 
 interface RunOptions {
   engine: EngineReq;
-  orientationMethod: OrientationMethodReq;
+  orientation: OrientationMethod;
 }
 
 type Tab = "detect" | "config" | "diagnose" | "baseline";
@@ -122,10 +122,9 @@ export function ImageWorkspace() {
   const [draft, setDraft] = useState<DetectorParamsOverride>({});
   const [runOpts, setRunOpts] = useState<RunOptions>({
     engine: "pipeline",
-    orientationMethod: "ring_fit",
+    orientation: "ring_fit",
   });
   const [visible, setVisible] = useState<Visibility>(DEFAULT_VISIBILITY);
-  const [ellipseScale, setEllipseScale] = useState(50);
   const [selection, setSelection] = useState<{ id: string; corners: readonly BaselineCorner[] } | null>(null);
   const hovering = useHoverText();
   const [diagAlgorithm, setDiagAlgorithm] = useState<DiagnoseAlgorithm>("topological");
@@ -152,7 +151,7 @@ export function ImageWorkspace() {
       board: detector === "chessboard" ? undefined : debouncedBoard,
       engine: runOpts.engine,
       params: debouncedDraft,
-      orientation_method: runOpts.orientationMethod,
+      orientation: runOpts.orientation,
       compare_baseline: detector === "chessboard",
       sweep: detector !== "chessboard" && sweep,
     }),
@@ -172,7 +171,7 @@ export function ImageWorkspace() {
   });
 
   const diagnose = useQuery({
-    queryKey: ["diagnose", label, diagAlgorithm, debouncedDraft, runOpts.orientationMethod],
+    queryKey: ["diagnose", label, diagAlgorithm, debouncedDraft, runOpts.orientation],
     enabled: tab === "diagnose",
     placeholderData: (prev) => prev,
     queryFn: () =>
@@ -180,7 +179,7 @@ export function ImageWorkspace() {
         label,
         algorithm: diagAlgorithm,
         params: debouncedDraft,
-        orientation_method: runOpts.orientationMethod,
+        orientation: runOpts.orientation,
       }),
   });
 
@@ -189,17 +188,14 @@ export function ImageWorkspace() {
   const diagnoseMode = tab === "diagnose" && diagnose.data != null;
 
   const detection = useMemo(() => targetDetectionOf(corners), [corners]);
-  const covariance = useMemo(() => hasCovariance(corners), [corners]);
-  const ellipses = visible.ellipses && covariance;
-  const uncertainty = useMemo(() => (ellipses ? { scale: ellipseScale } : undefined), [ellipses, ellipseScale]);
   // A selection names a corner by its index in one result; a new result (other params, other
   // image) clears it rather than pointing at whatever now sits at that index.
   const selectedId = selection !== null && selection.corners === corners ? selection.id : null;
   const selectedCorner = selectedId === null ? null : cornerOfId(selectedId, corners);
   const selectedIds = useMemo(() => (selectedId === null ? [] : [selectedId]), [selectedId]);
   const menu = useMemo(
-    () => (diagnoseMode ? diagnoseMenu(visible) : detectMenu(visible, { baseline: diff !== null, covariance })),
-    [diagnoseMode, visible, diff, covariance],
+    () => (diagnoseMode ? diagnoseMenu(visible) : detectMenu(visible, diff !== null)),
+    [diagnoseMode, visible, diff],
   );
   const onLayer = (id: string, on: boolean) => setVisible((v) => ({ ...v, [id as LayerId]: on }));
   const reportCorner = hovering.reporter("corner");
@@ -222,7 +218,6 @@ export function ImageWorkspace() {
             onLayer={onLayer}
             hover={hovering.text}
             onBackgroundClick={() => setSelection(null)}
-            banner={ellipses ? <StageNote>{`Uncertainty ellipses: 1σ × ${ellipseScale}`}</StageNote> : undefined}
             busy={detect.isFetching || (diagnoseMode && diagnose.isFetching)}
           >
             {diagnoseMode && diagnose.data ? (
@@ -242,7 +237,6 @@ export function ImageWorkspace() {
                     selectedIds={selectedIds}
                     onHoverChange={onCornerHover}
                     onItemPress={(hit) => setSelection({ id: String(hit.id), corners })}
-                    uncertainty={uncertainty}
                   />
                 )}
                 {visible.rings && <RingsLayer corners={corners} onHover={hovering.reporter("rings")} />}
@@ -320,9 +314,6 @@ export function ImageWorkspace() {
                 setDraft={setDraft}
                 runOpts={runOpts}
                 setRunOpts={setRunOpts}
-                covariance={covariance}
-                ellipseScale={ellipseScale}
-                setEllipseScale={setEllipseScale}
                 selectedCorner={selectedCorner}
                 detector={detector}
                 setDetector={setDetector}
@@ -366,9 +357,6 @@ function DetectTab({
   setDraft,
   runOpts,
   setRunOpts,
-  covariance,
-  ellipseScale,
-  setEllipseScale,
   selectedCorner,
   detector,
   setDetector,
@@ -381,9 +369,6 @@ function DetectTab({
   setDraft: (d: DetectorParamsOverride) => void;
   runOpts: RunOptions;
   setRunOpts: (r: RunOptions) => void;
-  covariance: boolean;
-  ellipseScale: number;
-  setEllipseScale: (scale: number) => void;
   selectedCorner: BaselineCorner | null;
   detector: DetectorReq;
   setDetector: (d: DetectorReq) => void;
@@ -416,12 +401,12 @@ function DetectTab({
           />
           <SelectRow
             label="Axis fit"
-            value={runOpts.orientationMethod}
+            value={runOpts.orientation}
             options={["ring_fit", "disk_fit"]}
             onChange={(v) =>
               setRunOpts({
                 ...runOpts,
-                orientationMethod: v as OrientationMethodReq,
+                orientation: v as OrientationMethod,
               })
             }
           />
@@ -440,25 +425,6 @@ function DetectTab({
           </Button>
         </div>
       </Group>
-
-      {covariance && (
-        <Group title="Uncertainty">
-          <Field
-            label="Ellipse scale"
-            description="Ellipses are drawn at 1σ × this factor; σ is a small fraction of a pixel."
-          >
-            <NumberInput
-              min={1}
-              step={5}
-              value={ellipseScale}
-              onChange={(e) => {
-                const v = e.target.valueAsNumber;
-                if (Number.isFinite(v) && v > 0) setEllipseScale(v);
-              }}
-            />
-          </Field>
-        </Group>
-      )}
 
       <CornerInspector corner={selectedCorner} />
     </>

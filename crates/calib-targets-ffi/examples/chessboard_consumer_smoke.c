@@ -152,21 +152,11 @@ int main(int argc, char **argv) {
             result.corners_len);
     goto cleanup;
   }
-  /* The default config reports a position covariance for (nearly) every
-   * labelled corner of this lossless frame. */
-  {
-    size_t with_cov = ct_native_count_valid_covariances(corners, corners_len);
-    if (with_cov == (size_t)-1 || with_cov * 10 < corners_len * 9) {
-      fprintf(stderr, "unexpected position covariances: valid=%zu of %zu\n", with_cov, corners_len);
-      goto cleanup;
-    }
-  }
   if (!ct_native_quality_is_sane(&result.quality, corners_len)) {
     fprintf(stderr,
-            "unexpected detection quality: coverage=%f local=%zu variance_factor=%f\n",
-            (double)result.quality.covariance_coverage,
+            "unexpected detection quality: local=%zu rms=%f\n",
             result.quality.local_residual_count,
-            (double)result.quality.variance_factor.value);
+            (double)result.quality.local_residual_rms_px.value);
     goto cleanup;
   }
 

@@ -16,8 +16,7 @@
 //! mapped through a free local homography `H`.
 //!
 //! [`fit_corner_photometric`] delivers the jointly refined corner position,
-//! 2×2 heteroskedasticity-and-autocorrelation-consistent (HAC) position
-//! covariance, refined local grid axes, optional surface-separated
+//! refined local grid axes, optional surface-separated
 //! [`DisplaySurfaceModel`] covariance, and (when resolved above the pixel
 //! aperture) the [`CornerBlur`] kernel estimate. [`estimate_corner_blur`]
 //! wraps it with default options and returns `Result<CornerBlur, BlurDecline>`.
@@ -47,7 +46,7 @@
 //! `NotConverged`, `Singular`, `PolarityMismatch`, `TooBlurred`) fail
 //! [`fit_corner_photometric`]. Blur-only gates ([`BlurDecline::SharperThanPixel`],
 //! [`BlurDecline::Unresolved`]) leave `blur: None` with `blur_decline: Some(why)`
-//! while still delivering the refined corner position, covariance, and axes.
+//! while still delivering the refined corner position and axes.
 
 mod defocus;
 mod field;
@@ -66,7 +65,7 @@ use nalgebra::Point2;
 use serde::{Deserialize, Serialize};
 
 use crate::sym2::Sym2x2;
-use crate::{AxisEstimate, GrayImageView, Homography, PositionCovariance};
+use crate::{AxisEstimate, GrayImageView, Homography};
 
 pub use defocus::{DefocusPrediction, ThinLensDefocusModel};
 pub use field::{BlurField, BlurGradient};
@@ -561,8 +560,7 @@ impl BoardPhotometricOptions {
 
 /// Full per-corner result from [`fit_corner_photometric`].
 ///
-/// Delivers refined sub-pixel position, HAC position covariance, refined local
-/// grid axes, goodness-of-fit diagnostics, and (when resolved above the pixel
+/// Delivers refined sub-pixel position, refined local grid axes, goodness-of-fit diagnostics, and (when resolved above the pixel
 /// aperture) [`Self::blur`]. If only blur validation declines
 /// (`SharperThanPixel` or `Unresolved`), [`Self::blur`] is `None` with
 /// [`Self::blur_decline`] set while geometry fields remain valid and usable.
@@ -571,8 +569,6 @@ impl BoardPhotometricOptions {
 pub struct CornerPhotometricFit {
     /// Refined sub-pixel corner position in image coordinates, px.
     pub position: Point2<f32>,
-    /// 2×2 HAC covariance of [`Self::position`], px².
-    pub position_covariance: PositionCovariance,
     /// Refined local board axes `(axis_u, axis_v)` with delta-method standard
     /// errors in radians.
     pub axes: [AxisEstimate; 2],
@@ -702,7 +698,7 @@ pub fn estimate_corner_blur(
     .blur_result()
 }
 
-/// Jointly refine corner position, covariance, local board axes, photometry,
+/// Jointly refine corner position, local board axes, photometry,
 /// and blur covariance at one corner.
 ///
 /// See module docs for the generative pixel model, decline separation, and

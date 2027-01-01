@@ -16,7 +16,6 @@ use crate::{
 struct TopologicalCornerPayload {
     index: usize,
     position: [f32; 2],
-    position_covariance: Option<::calib_targets::core::PositionCovariance>,
     axes: [::calib_targets::core::AxisEstimate; 2],
     strength: f32,
 }
@@ -97,8 +96,6 @@ pub(crate) fn detect_chessboard(
     let params = chessboard_params_from_py(params)?;
     let chess_cfg = chess_cfg_from_py(chess_cfg)?;
 
-    // The facade helper also records the frame's noise level on the result's
-    // `quality`.
     let result = py.detach(move || detect::detect_chessboard(&img.view(), &chess_cfg, &params));
     detection_result_to_py(py, result)
 }
@@ -167,7 +164,6 @@ pub(crate) fn trace_chessboard_topological(
             .map(|(index, c)| TopologicalCornerPayload {
                 index,
                 position: [c.position.x, c.position.y],
-                position_covariance: c.position_covariance,
                 axes: c.axes,
                 strength: c.strength,
             })

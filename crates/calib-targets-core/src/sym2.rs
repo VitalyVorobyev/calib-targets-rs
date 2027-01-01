@@ -1,4 +1,4 @@
-//! Shared 2×2 symmetric matrix math for covariances and blur kernels.
+//! Shared 2×2 symmetric matrix math for blur kernels.
 
 /// Symmetric 2×2 matrix `[[xx, xy], [xy, yy]]` in `f64` precision.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -51,28 +51,6 @@ impl Sym2x2 {
         )
     }
 
-    /// Squared Mahalanobis distance `dᵀ Σ⁻¹ d` for `d = (dx, dy)`, or `None`
-    /// when the matrix is not strictly positive definite.
-    #[inline]
-    pub fn mahalanobis_sq(self, dx: f64, dy: f64) -> Option<f64> {
-        let det = self.xx * self.yy - self.xy * self.xy;
-        if !(self.xx > 0.0 && det > 0.0 && det.is_finite()) {
-            return None;
-        }
-        Some((self.yy * dx * dx - 2.0 * self.xy * dx * dy + self.xx * dy * dy) / det)
-    }
-
-    /// Congruence transform `G Σ Gᵀ` for row-major `g`.
-    #[inline]
-    pub fn transformed(self, g: &[[f64; 2]; 2]) -> Self {
-        let [[a, b], [c, d]] = *g;
-        Self {
-            xx: a * a * self.xx + 2.0 * a * b * self.xy + b * b * self.yy,
-            xy: a * c * self.xx + (a * d + b * c) * self.xy + b * d * self.yy,
-            yy: c * c * self.xx + 2.0 * c * d * self.xy + d * d * self.yy,
-        }
-    }
-
     /// Lower Cholesky factor `(l11, l21, l22)` of `self`, or `None` when the
     /// matrix is not positive definite.
     #[inline]
@@ -96,9 +74,9 @@ mod tests {
 
     #[test]
     fn eigenvalues_principal_axes_and_cholesky_agree() {
+        // diag(4, 1) turned by 30°.
         let (s, c) = 30f64.to_radians().sin_cos();
-        let rot = [[c, -s], [s, c]];
-        let base = Sym2x2::new(4.0, 0.0, 1.0).transformed(&rot);
+        let base = Sym2x2::new(4.0 * c * c + s * s, 3.0 * s * c, 4.0 * s * s + c * c);
         let (lo, hi) = base.eigenvalues();
         assert!((lo - 1.0).abs() < 1e-12);
         assert!((hi - 4.0).abs() < 1e-12);

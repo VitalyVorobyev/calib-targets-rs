@@ -28,7 +28,6 @@ from .results import (
     PuzzleBoardDecodeInfo,
     PuzzleBoardDetection,
     Point3,
-    PositionCovariance,
     PuzzlePoleCorner,
     PuzzlePoleDetection,
     TargetDetection,
@@ -185,31 +184,6 @@ def _optional_point2(value: Any, ctx: str) -> Point2 | None:
 # -------------------- basic structs --------------------
 
 
-def position_covariance_to_dict(value: PositionCovariance) -> dict[str, Any]:
-    return {"xx": float(value.xx), "xy": float(value.xy), "yy": float(value.yy)}
-
-
-def position_covariance_from_dict(data: Mapping[str, Any]) -> PositionCovariance:
-    obj = _ensure_mapping(data, "PositionCovariance")
-    keys = {"xx", "xy", "yy"}
-    _validate_keys(obj, allowed=keys, required=keys, ctx="PositionCovariance")
-    return PositionCovariance(
-        xx=_to_float(obj["xx"], "PositionCovariance.xx"),
-        xy=_to_float(obj["xy"], "PositionCovariance.xy"),
-        yy=_to_float(obj["yy"], "PositionCovariance.yy"),
-    )
-
-
-def _covariance_to_dict(value: PositionCovariance | None) -> dict[str, Any] | None:
-    return position_covariance_to_dict(value) if value is not None else None
-
-
-def _covariance_from(obj: Mapping[str, Any]) -> PositionCovariance | None:
-    # Optional on input: payloads written before the field existed omit it.
-    value = obj.get("position_covariance")
-    return position_covariance_from_dict(value) if value is not None else None
-
-
 def _optional_float(value: Any, ctx: str) -> float | None:
     return None if value is None else _to_float(value, ctx)
 
@@ -219,27 +193,12 @@ def detection_quality_to_dict(value: DetectionQuality) -> dict[str, Any]:
         return None if v is None else float(v)
 
     return {
-        "noise_sigma": opt(value.noise_sigma),
-        "covariance_coverage": float(value.covariance_coverage),
-        "median_sigma_px": opt(value.median_sigma_px),
-        "p95_sigma_px": opt(value.p95_sigma_px),
         "local_residual_count": int(value.local_residual_count),
         "local_residual_rms_px": opt(value.local_residual_rms_px),
-        "variance_factor_count": int(value.variance_factor_count),
-        "variance_factor": opt(value.variance_factor),
     }
 
 
-_QUALITY_KEYS = {
-    "noise_sigma",
-    "covariance_coverage",
-    "median_sigma_px",
-    "p95_sigma_px",
-    "local_residual_count",
-    "local_residual_rms_px",
-    "variance_factor_count",
-    "variance_factor",
-}
+_QUALITY_KEYS = {"local_residual_count", "local_residual_rms_px"}
 
 
 def detection_quality_from_dict(data: Mapping[str, Any]) -> DetectionQuality:
@@ -248,22 +207,12 @@ def detection_quality_from_dict(data: Mapping[str, Any]) -> DetectionQuality:
     _validate_keys(obj, allowed=_QUALITY_KEYS, required=set(), ctx="DetectionQuality")
     ctx = "DetectionQuality"
     return DetectionQuality(
-        noise_sigma=_optional_float(obj.get("noise_sigma"), f"{ctx}.noise_sigma"),
-        covariance_coverage=_to_float(
-            obj.get("covariance_coverage", 0.0), f"{ctx}.covariance_coverage"
-        ),
-        median_sigma_px=_optional_float(obj.get("median_sigma_px"), f"{ctx}.median_sigma_px"),
-        p95_sigma_px=_optional_float(obj.get("p95_sigma_px"), f"{ctx}.p95_sigma_px"),
         local_residual_count=_to_int(
             obj.get("local_residual_count", 0), f"{ctx}.local_residual_count"
         ),
         local_residual_rms_px=_optional_float(
             obj.get("local_residual_rms_px"), f"{ctx}.local_residual_rms_px"
         ),
-        variance_factor_count=_to_int(
-            obj.get("variance_factor_count", 0), f"{ctx}.variance_factor_count"
-        ),
-        variance_factor=_optional_float(obj.get("variance_factor"), f"{ctx}.variance_factor"),
     )
 
 
@@ -373,7 +322,6 @@ def grid_alignment_from_dict(data: Mapping[str, Any]) -> GridAlignment:
 def labeled_corner_to_dict(value: LabeledCorner) -> dict[str, Any]:
     return {
         "position": _point2_to_list(value.position),
-        "position_covariance": _covariance_to_dict(value.position_covariance),
         "grid": coord_to_dict(value.grid) if value.grid is not None else None,
         "id": int(value.id) if value.id is not None else None,
         "target_position": _point2_to_list(value.target_position)
@@ -387,7 +335,7 @@ def labeled_corner_from_dict(data: Mapping[str, Any]) -> LabeledCorner:
     obj = _ensure_mapping(data, "LabeledCorner")
     _validate_keys(
         obj,
-        allowed={"position", "position_covariance", "grid", "id", "target_position", "score"},
+        allowed={"position", "grid", "id", "target_position", "score"},
         required={"position", "grid", "id", "target_position", "score"},
         ctx="LabeledCorner",
     )
@@ -401,7 +349,6 @@ def labeled_corner_from_dict(data: Mapping[str, Any]) -> LabeledCorner:
             obj["target_position"], "LabeledCorner.target_position"
         ),
         score=_to_float(obj["score"], "LabeledCorner.score"),
-        position_covariance=_covariance_from(obj),
     )
 
 
@@ -430,7 +377,6 @@ def target_detection_from_dict(data: Mapping[str, Any]) -> TargetDetection:
 def chessboard_corner_to_dict(value: ChessboardCorner) -> dict[str, Any]:
     return {
         "position": _point2_to_list(value.position),
-        "position_covariance": _covariance_to_dict(value.position_covariance),
         "grid": coord_to_dict(value.grid),
         "input_index": int(value.input_index),
         "score": float(value.score),
@@ -438,12 +384,12 @@ def chessboard_corner_to_dict(value: ChessboardCorner) -> dict[str, Any]:
 
 
 def chessboard_corner_from_dict(data: Mapping[str, Any]) -> ChessboardCorner:
-    # Rust shape: `{ position, position_covariance, grid, input_index, score }`.
+    # Rust shape: `{ position, grid, input_index, score }`.
     # Matches `serde_json::to_value(ChessboardCorner)` byte-for-byte.
     obj = _ensure_mapping(data, "ChessboardCorner")
     _validate_keys(
         obj,
-        allowed={"position", "position_covariance", "grid", "input_index", "score"},
+        allowed={"position", "grid", "input_index", "score"},
         required={"position", "grid", "input_index", "score"},
         ctx="ChessboardCorner",
     )
@@ -452,7 +398,6 @@ def chessboard_corner_from_dict(data: Mapping[str, Any]) -> ChessboardCorner:
         grid=coord_from_dict(obj["grid"]),
         input_index=_to_int(obj["input_index"], "ChessboardCorner.input_index"),
         score=_to_float(obj["score"], "ChessboardCorner.score"),
-        position_covariance=_covariance_from(obj),
     )
 
 
@@ -644,7 +589,6 @@ def circle_match_from_dict(data: Mapping[str, Any]) -> CircleMatch:
 def charuco_corner_to_dict(value: CharucoCorner) -> dict[str, Any]:
     return {
         "position": _point2_to_list(value.position),
-        "position_covariance": _covariance_to_dict(value.position_covariance),
         "grid": coord_to_dict(value.grid),
         "id": int(value.id),
         "target_position": _point2_to_list(value.target_position),
@@ -656,7 +600,7 @@ def charuco_corner_from_dict(data: Mapping[str, Any]) -> CharucoCorner:
     obj = _ensure_mapping(data, "CharucoCorner")
     _validate_keys(
         obj,
-        allowed={"position", "position_covariance", "grid", "id", "target_position", "score"},
+        allowed={"position", "grid", "id", "target_position", "score"},
         required={"position", "grid", "id", "target_position", "score"},
         ctx="CharucoCorner",
     )
@@ -666,7 +610,6 @@ def charuco_corner_from_dict(data: Mapping[str, Any]) -> CharucoCorner:
         id=_to_int(obj["id"], "CharucoCorner.id"),
         target_position=_to_point2(obj["target_position"], "CharucoCorner.target_position"),
         score=_to_float(obj["score"], "CharucoCorner.score"),
-        position_covariance=_covariance_from(obj),
     )
 
 
@@ -705,7 +648,6 @@ def charuco_detection_result_from_dict(data: Mapping[str, Any]) -> CharucoDetect
 def marker_board_corner_to_dict(value: MarkerBoardCorner) -> dict[str, Any]:
     return {
         "position": _point2_to_list(value.position),
-        "position_covariance": _covariance_to_dict(value.position_covariance),
         "grid": coord_to_dict(value.grid),
         "id": int(value.id) if value.id is not None else None,
         "target_position": _point2_to_list(value.target_position)
@@ -719,7 +661,7 @@ def marker_board_corner_from_dict(data: Mapping[str, Any]) -> MarkerBoardCorner:
     obj = _ensure_mapping(data, "MarkerBoardCorner")
     _validate_keys(
         obj,
-        allowed={"position", "position_covariance", "grid", "id", "target_position", "score"},
+        allowed={"position", "grid", "id", "target_position", "score"},
         required={"position", "grid", "id", "target_position", "score"},
         ctx="MarkerBoardCorner",
     )
@@ -733,7 +675,6 @@ def marker_board_corner_from_dict(data: Mapping[str, Any]) -> MarkerBoardCorner:
         if target_position is not None
         else None,
         score=_to_float(obj["score"], "MarkerBoardCorner.score"),
-        position_covariance=_covariance_from(obj),
     )
 
 
@@ -866,7 +807,6 @@ def puzzleboard_decode_info_from_dict(data: Mapping[str, Any]) -> PuzzleBoardDec
 def puzzleboard_corner_to_dict(value: PuzzleBoardCorner) -> dict[str, Any]:
     return {
         "position": _point2_to_list(value.position),
-        "position_covariance": _covariance_to_dict(value.position_covariance),
         "grid": coord_to_dict(value.grid),
         "id": int(value.id),
         "target_position": _point2_to_list(value.target_position),
@@ -878,7 +818,7 @@ def puzzleboard_corner_from_dict(data: Mapping[str, Any]) -> PuzzleBoardCorner:
     obj = _ensure_mapping(data, "PuzzleBoardCorner")
     _validate_keys(
         obj,
-        allowed={"position", "position_covariance", "grid", "id", "target_position", "score"},
+        allowed={"position", "grid", "id", "target_position", "score"},
         required={"position", "grid", "id", "target_position", "score"},
         ctx="PuzzleBoardCorner",
     )
@@ -888,7 +828,6 @@ def puzzleboard_corner_from_dict(data: Mapping[str, Any]) -> PuzzleBoardCorner:
         id=_to_int(obj["id"], "PuzzleBoardCorner.id"),
         target_position=_to_point2(obj["target_position"], "PuzzleBoardCorner.target_position"),
         score=_to_float(obj["score"], "PuzzleBoardCorner.score"),
-        position_covariance=_covariance_from(obj),
     )
 
 
@@ -928,7 +867,6 @@ def puzzleboard_detection_result_from_dict(
 def puzzlepole_corner_to_dict(value: PuzzlePoleCorner) -> dict[str, Any]:
     return {
         "position": _point2_to_list(value.position),
-        "position_covariance": _covariance_to_dict(value.position_covariance),
         "grid": coord_to_dict(value.grid),
         "id": int(value.id),
         "surface_position": _point2_to_list(value.surface_position),
@@ -941,7 +879,7 @@ def puzzlepole_corner_from_dict(data: Mapping[str, Any]) -> PuzzlePoleCorner:
     obj = _ensure_mapping(data, "PuzzlePoleCorner")
     keys = {"position", "grid", "id", "surface_position", "object_position", "score"}
     _validate_keys(
-        obj, allowed=keys | {"position_covariance"}, required=keys, ctx="PuzzlePoleCorner"
+        obj, allowed=keys, required=keys, ctx="PuzzlePoleCorner"
     )
     return PuzzlePoleCorner(
         position=_to_point2(obj["position"], "PuzzlePoleCorner.position"),
@@ -954,7 +892,6 @@ def puzzlepole_corner_from_dict(data: Mapping[str, Any]) -> PuzzlePoleCorner:
             obj["object_position"], "PuzzlePoleCorner.object_position"
         ),
         score=_to_float(obj["score"], "PuzzlePoleCorner.score"),
-        position_covariance=_covariance_from(obj),
     )
 
 
@@ -964,21 +901,19 @@ def puzzlepole_detection_result_to_dict(value: PuzzlePoleDetection) -> dict[str,
         "alignment": grid_alignment_to_dict(value.alignment),
         "decode": puzzleboard_decode_info_to_dict(value.decode),
         "spec": value.spec.to_dict(),
-        "quality": detection_quality_to_dict(value.quality),
     }
 
 
 def puzzlepole_detection_result_from_dict(data: Mapping[str, Any]) -> PuzzlePoleDetection:
     obj = _ensure_mapping(data, "PuzzlePoleDetection")
     keys = {"corners", "alignment", "decode", "spec"}
-    _validate_keys(obj, allowed=keys | {"quality"}, required=keys, ctx="PuzzlePoleDetection")
+    _validate_keys(obj, allowed=keys, required=keys, ctx="PuzzlePoleDetection")
     corners = _to_sequence(obj["corners"], "PuzzlePoleDetection.corners")
     return PuzzlePoleDetection(
         corners=[puzzlepole_corner_from_dict(item) for item in corners],
         alignment=grid_alignment_from_dict(obj["alignment"]),
         decode=puzzleboard_decode_info_from_dict(obj["decode"]),
         spec=PuzzlePoleSpec.from_dict(dict(_ensure_mapping(obj["spec"], "PuzzlePoleDetection.spec"))),
-        quality=_quality_from(obj),
     )
 
 

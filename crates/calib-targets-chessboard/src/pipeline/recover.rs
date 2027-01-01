@@ -506,7 +506,6 @@ mod tests {
             .map(|(i, &p)| CornerAug {
                 input_index: i,
                 position: p,
-                position_covariance: None,
                 strength: 1.0,
                 axes: [
                     calib_targets_core::AxisEstimate::from_angle(0.0),

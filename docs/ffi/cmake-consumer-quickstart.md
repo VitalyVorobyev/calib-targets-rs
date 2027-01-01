@@ -53,9 +53,8 @@ A pure-C consumer links `calib_targets_ffi::c` instead, includes
 ## 3. `main.cpp`
 
 Creates a chessboard detector and runs it on a blank in-memory image, so
-`CT_STATUS_NOT_FOUND` is the expected outcome. `ct_chessboard_params_init_default`
-fills the detector params; the ChESS front-end has no init helper, so it is
-filled explicitly with the workspace defaults.
+`CT_STATUS_NOT_FOUND` is the expected outcome. The `init_default` functions fill
+the corner config and the detector params.
 
 ```cpp
 #include <cstdint>
@@ -67,22 +66,7 @@ filled explicitly with the workspace defaults.
 static ct_chessboard_detector_config_t default_config() {
   ct_chessboard_detector_config_t config{};
 
-  ct_chess_params_t &chess = config.chess.params;
-  chess.use_radius10 = CT_FALSE;
-  chess.threshold = 15.0f;
-  chess.nms_radius = 2;
-  chess.min_cluster_size = 2;
-  chess.refiner.kind = CT_REFINER_KIND_SADDLE_POINT;
-  chess.refiner.center_of_mass.radius = 2;
-  chess.refiner.saddle_point = {2, 1e-3f, 1.5f, 1e-4f};
-
-  config.chess.multiscale.pyramid.num_levels = 1;
-  config.chess.multiscale.pyramid.min_size = 128;
-  config.chess.multiscale.refinement_radius = 3;
-  config.chess.multiscale.merge_radius = 3.0f;
-  config.chess.upscale.mode = CT_UPSCALE_MODE_DISABLED;
-  config.chess.upscale.factor = 2;
-
+  ct_chess_config_init_default(&config.chess);
   ct_chessboard_params_init_default(&config.chessboard);
   return config;
 }

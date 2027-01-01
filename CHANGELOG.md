@@ -9,6 +9,40 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+Moves to `chess-corners` 3.0. Detection results of the default configuration are
+unchanged, bit for bit, except for a few re-detected ChArUco corners. The corner
+config has four fields, and **a saved corner config has to be rewritten once, also if
+it still loads**. See the [0.20.0 migration guide](docs/migrations/0.20.0.md). The C
+ABI moves to 7.0.0.
+
+### Changed
+
+- **Breaking: the corner config is `threshold`, `scale`, `refiner` and
+  `orientation`**, with the same names and values in Rust, Python, TypeScript, JSON
+  and C. `scale` replaces `multiscale` and `upscale`, and `on_reject` of the refiner
+  replaces `on_refiner_reject`. A config with a removed key fails with an error that
+  says what to write.
+- **Breaking: a key left out of a JSON, dict or JS corner config has its
+  `default_chess_config()` value.** An omitted `refiner` was none and is now the
+  saddle point; an omitted `threshold` was 30 and is now 15. Write
+  `"refiner": null` for none.
+- **Breaking: a refiner of your own drops the corners it rejects** unless it has
+  `on_reject` `keep_center_of_mass`, as the default one does.
+- **ChArUco: a corner that is searched again near its markers needs two neighbouring
+  pixels with a positive response**, as every other corner does; it was one. In rare
+  images a detection gains or loses a corner; labels do not change.
+
+### Added
+
+- C: `ct_chess_config_init_default`, and `ct_chess_config_t.orientation`.
+
+### Removed
+
+- **Breaking: the position covariance**: `position_covariance` of every corner type,
+  the σ and variance factor fields of `DetectionQuality`, and the `quality` of a
+  PuzzlePole, which had nothing else. To weight corners, use one constant.
+- **Breaking: the Radon detector and every corner setting deprecated in 0.19.1.**
+
 ## 0.19.1 — 2027-01-01
 
 Moves to `chess-corners` 2.4. Detection results of the default configuration are

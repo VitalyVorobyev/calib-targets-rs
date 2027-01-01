@@ -47,7 +47,7 @@ log "metadata"
 # ---- 1. End-to-end latency (bench run, all images) ---------------------
 log "end-to-end: bench run (every datasets.toml image, pipeline/ring-fit)"
 cargo run --release -p calib-targets-bench --bin bench -- run \
-  --engine pipeline --orientation-method ring-fit \
+  --engine pipeline --orientation ring-fit \
   2>&1 | tee "$OUT/bench-run.txt"
 newest_report="$(ls -t bench_results/chessboard.*.json 2>/dev/null | head -1)"
 [ -n "$newest_report" ] && cp -f "$newest_report" "$OUT/end-to-end-report.json"
@@ -58,7 +58,7 @@ for om in ring-fit disk-fit; do
   slug="${om/-/_}"
   cargo run --release -p calib-targets-bench --bin topo_stage_timing -- \
     --image-dir "$TOPO_DIR" \
-    --orientation-method "$om" \
+    --orientation "$om" \
     --repeats "$REPEATS" --warmup "$WARMUP" \
     --out "$OUT/topo-stage.02-topo-grid.$slug.json"
 done

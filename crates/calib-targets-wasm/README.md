@@ -60,8 +60,7 @@ plain JS object you can `JSON.stringify`.
 ```typescript
 import { default_chess_config, default_chessboard_params, detect_chessboard_best } from "@vitavision/calib-targets";
 
-const chessCfg = default_chess_config();
-chessCfg.threshold = 15.0;
+const chessCfg = { ...default_chess_config(), threshold: 15.0 };
 
 const base = default_chessboard_params();
 const configs = [
@@ -191,7 +190,7 @@ const result = detect_marker_board(width, height, gray, default_chess_config(), 
 |---|---|---|
 | `width`, `height` | `number` | Image dimensions in pixels. |
 | `pixels` | `Uint8Array` | Row-major grayscale buffer, length `w*h`. Use `rgba_to_gray` to convert from canvas RGBA. |
-| `chess_cfg` | plain JS object | Start from `default_chess_config()` and override fields. |
+| `chess_cfg` | plain JS object | `default_chess_config()` with the fields you change; an omitted one has its default. |
 | `params` | plain JS object | Per-detector shape; use `default_*_params(...)` and override. |
 | `configs` (sweep) | `params[]` | Array of configs tried in order by `detect_*_best`. |
 
@@ -210,7 +209,6 @@ edges and soft-mode runner-up scoring evidence are returned by
 ```typescript
 {
   position: [number, number],                  // sub-pixel image location [x, y]
-  position_covariance: { xx: number, xy: number, yy: number } | null,  // px²
   grid:     { u: number, v: number } | null,   // integer grid label, rebased to (0,0)
   id:       number | null,                     // ChArUco / PuzzleBoard ID
   target_position: [number, number] | null,    // mm on the printed board
@@ -218,30 +216,15 @@ edges and soft-mode runner-up scoring evidence are returned by
 }
 ```
 
-`position_covariance` (on every corner type, and on `detect_corners`' raw
-corners) is the covariance of `position` in px², image frame. It is off by
-default; switch it on in the ChESS config with
-`uncertainty: { propagated: { noise: "estimate" } }`, or
-`{ propagated: { noise: { known: σ } } }` with a known sensor noise in gray
-levels. It is deprecated: on real images it does not tell accurate corners from
-inaccurate ones. It is absent when none was measured: the uncertainty is off, an
-upscale stage is active without an image refiner, or the noise estimate declined (typical of JPEG
-input — supply the noise level). See
-[chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html).
-
 Every detection result (`ChessboardDetection`, `CharucoDetection`,
 `MarkerBoardDetection`, `PuzzleBoardDetection`) also has
-`quality: DetectionQuality` (unavailable statistics are `null`):
+`quality: DetectionQuality`, a check of each corner against its grid
+neighbours that is comparable from frame to frame:
 
 | Field | Meaning |
 |---|---|
-| `noise_sigma` | Image noise (gray levels) the covariances used; null when the uncertainty is off (the default), for `*_with_corners` calls, or when the estimate declined. |
-| `covariance_coverage` | Fraction of delivered corners carrying a covariance. |
-| `median_sigma_px`, `p95_sigma_px` | Median / 95th-percentile per-corner σ (least certain direction), px. |
-| `local_residual_count`, `local_residual_rms_px` | Corners with ≥ 6 of 8 grid neighbours; RMS of their leave-one-out residual (corner predicted from its neighbours alone), px. |
-| `variance_factor_count`, `variance_factor` | Robust variance factor σ̂₀² of those residuals whitened by the corner's and the prediction's covariance: ≈ 1 the covariances describe the local scatter, > 1 overconfident (expected on real images). Frame-comparable, not pass/fail. |
-
-See [Corner uncertainty & detection quality](https://vitalyvorobyev.github.io/calib-targets-rs/book/uncertainty.html).
+| `local_residual_count` | Corners with at least 6 of 8 grid neighbours. |
+| `local_residual_rms_px` | RMS distance between those corners and the position their neighbours predict, px; `null` without any. |
 
 ## Functions
 
@@ -327,13 +310,11 @@ documented as "`+inf` disables" takes a very large number such as `1e30`.
 
 - Always prefer `detect_*_best` over `detect_*` — the 3-config sweep
   solves most common tuning needs without writing code.
-- For blurry / low-contrast inputs, lower the chess threshold in one
-  of the sweep configs — e.g. `chess.threshold = 8.0`. Since
-  chess-corners 1.x the threshold is a plain number: an absolute floor
-  on the raw ChESS response (there is no longer a tagged
-  `{ absolute } | { relative }` form).
-- For small markers (< 12 px across), resize the source canvas up before
-  calling `detect_charuco*` — WASM does not upscale for you.
+- For blurry / low-contrast inputs, lower the corner threshold in one
+  of the sweep configs, e.g. `chess: { ...config.chess, threshold: 8.0 }`.
+- For small markers (< 12 px across), set `scale: "double"` in the corner
+  config: the corner search then runs on an enlarged copy, and positions stay in
+  pixels of the input image.
 - Open the [per-detector READMEs][facade] / the [book tuning chapter][tune]
   for parameter-by-parameter guidance. Every knob has the same meaning as
   in the Rust facade.

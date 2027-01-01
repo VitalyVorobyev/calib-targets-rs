@@ -14,11 +14,8 @@ if chess is not None:
     _corners: list[ct.ChessboardCorner] = chess.corners
     if _corners:
         _grid: ct.Coord = _corners[0].grid
-        _cov: ct.PositionCovariance | None = _corners[0].position_covariance
-        if _cov is not None:
-            _sigma: float = _cov.sigma_max_px()
     _quality: ct.DetectionQuality = chess.quality
-    _vf: float | None = _quality.variance_factor
+    _residual: float | None = _quality.local_residual_rms_px
     _local: int = _quality.local_residual_count
 
 board = ct.CharucoBoardSpec(
@@ -95,3 +92,11 @@ if marker is not None:
         img, ct.MarkerBoardSpec(), marker
     )
     _marker_ref_corners: list[ct.MarkerBoardCorner] = _marker_refined.corners
+
+_chess_config = ct.ChessConfig(
+    threshold=8.0,
+    scale=ct.SearchScale.DOUBLE,
+    refiner=ct.SaddlePoint(2, on_reject=ct.OnReject.KEEP_CENTER_OF_MASS),
+    orientation=ct.OrientationMethod.DISK_FIT,
+)
+_no_stages = ct.ChessConfig(refiner=None, orientation=None)

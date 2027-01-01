@@ -34,32 +34,25 @@ resolver = "3"
 
 [dependencies]
 calib-targets = {{ path = '{crate_dir}' }}
-chess-corners = "2.0"
 "#
         ),
     );
 
     write_file(
         &main_path,
-        r#"use calib_targets::detect::{self, DetectorConfig, OnRefinerReject, OrientationMethod};
-// Advanced ChESS tuning types come from `chess-corners` directly.
-use chess_corners::{DetectionStrategy, ImageRefiner, SaddlePointConfig, UpscaleConfig};
+        r#"use calib_targets::detect::{
+    self, DetectorConfig, OnReject, OrientationMethod, SaddlePoint, SearchScale,
+};
 
 fn main() {
-    // `DetectorConfig` is `#[non_exhaustive]` (re-exported from
-    // `chess-corners`), so downstream crates must seed it via a preset and
-    // mutate the fields they care about; struct literal syntax is
+    // `DetectorConfig` is `#[non_exhaustive]`, so downstream crates start from a
+    // preset and change the fields they care about; struct literal syntax is
     // intentionally forbidden.
-    let _named_default: DetectorConfig = detect::default_chess_config();
-    let mut saddle_point = SaddlePointConfig::default();
-    saddle_point.radius = 3;
-    let cfg = DetectorConfig::chess()
+    let cfg: DetectorConfig = detect::default_chess_config()
         .with_threshold(15.0)
-        .with_upscale(UpscaleConfig::fixed(2))
-        .with_chess(|c| c.on_refiner_reject = OnRefinerReject::KeepCenterOfMass)
-        .with_refiner(ImageRefiner::SaddlePoint(saddle_point))
-        .with_orientation_method(OrientationMethod::DiskFit);
-    assert!(matches!(cfg.strategy, DetectionStrategy::Chess(_)));
+        .with_scale(SearchScale::Double)
+        .with_refiner(SaddlePoint::new(3).with_on_reject(OnReject::KeepCenterOfMass))
+        .with_orientation(OrientationMethod::DiskFit);
 
     let pixels = vec![0u8; 16 * 16];
     let img = detect::gray_view_from_slice(16, 16, &pixels).expect("valid gray view");

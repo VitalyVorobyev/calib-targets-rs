@@ -15,27 +15,27 @@ use image::ImageReader;
 use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, PartialEq, Eq)]
-enum OrientationMethodArg {
+enum OrientationArg {
     #[value(name = "ring_fit", alias = "ring-fit")]
     RingFit,
     #[value(name = "disk_fit", alias = "disk-fit")]
     DiskFit,
 }
 
-impl OrientationMethodArg {
+impl OrientationArg {
     fn slug(self) -> &'static str {
         match self {
-            OrientationMethodArg::RingFit => "ring_fit",
-            OrientationMethodArg::DiskFit => "disk_fit",
+            OrientationArg::RingFit => "ring_fit",
+            OrientationArg::DiskFit => "disk_fit",
         }
     }
 }
 
-impl From<OrientationMethodArg> for OrientationMethod {
-    fn from(v: OrientationMethodArg) -> Self {
+impl From<OrientationArg> for OrientationMethod {
+    fn from(v: OrientationArg) -> Self {
         match v {
-            OrientationMethodArg::RingFit => OrientationMethod::RingFit,
-            OrientationMethodArg::DiskFit => OrientationMethod::DiskFit,
+            OrientationArg::RingFit => OrientationMethod::RingFit,
+            OrientationArg::DiskFit => OrientationMethod::DiskFit,
         }
     }
 }
@@ -66,8 +66,8 @@ struct Args {
     /// the upstream default; `disk-fit` fits the axes from the gradients of a
     /// full disk around each corner, meant for strongly skewed corners (axis
     /// separation far from 90°).
-    #[arg(long, value_enum, default_value_t = OrientationMethodArg::RingFit)]
-    orientation_method: OrientationMethodArg,
+    #[arg(long, value_enum, default_value_t = OrientationArg::RingFit)]
+    orientation: OrientationArg,
     /// Absolute ChESS response floor.
     #[arg(long, default_value_t = 100.0)]
     chess_threshold: f32,
@@ -192,7 +192,7 @@ struct Metadata {
     repeats: usize,
     warmup: usize,
     timing_source: &'static str,
-    orientation_method: &'static str,
+    orientation: &'static str,
     chess_threshold: f32,
     min_corner_strength: f32,
     min_labeled_corners: usize,
@@ -337,11 +337,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let totals = TimingLayer::install()?;
 
     let mut chess_cfg = default_chess_config();
-    // `DetectorConfig::orientation_method` is `Option<_>` since
-    // chess-corners 1.0 (`None` skips the axis fit). The bench always
-    // fits orientation; `--orientation-method` still selects only which
-    // fit to run.
-    chess_cfg.orientation_method = Some(args.orientation_method.into());
+    chess_cfg.orientation = Some(args.orientation.into());
     chess_cfg.threshold = args.chess_threshold;
 
     let mut topological = projective_grid::expert::TopologicalParams::default();
@@ -441,7 +437,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             repeats: args.repeats,
             warmup: args.warmup,
             timing_source: "tracing_spans",
-            orientation_method: args.orientation_method.slug(),
+            orientation: args.orientation.slug(),
             chess_threshold: args.chess_threshold,
             min_corner_strength: args.min_corner_strength,
             min_labeled_corners: args.min_labeled_corners,
@@ -464,7 +460,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let out_path = args.out.unwrap_or_else(|| {
         PathBuf::from(format!(
             "tools/out/topo-grid-performance/stage-breakdown-{}.json",
-            args.orientation_method.slug()
+            args.orientation.slug()
         ))
     });
     if let Some(parent) = out_path.parent() {

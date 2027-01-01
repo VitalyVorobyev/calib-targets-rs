@@ -13,15 +13,16 @@ use super::impls::{
 };
 use crate::error::ffi_status;
 use crate::types::{
-    ct_charuco_detector_config_t, ct_charuco_result_t, ct_chessboard_corner_t,
+    ct_charuco_detector_config_t, ct_charuco_result_t, ct_chess_config_t, ct_chessboard_corner_t,
     ct_chessboard_detector_config_t, ct_chessboard_params_t, ct_chessboard_result_t,
     ct_gray_image_u8_t, ct_labeled_corner_t, ct_marker_board_detector_config_t,
     ct_marker_board_result_t, ct_marker_detection_t, ct_puzzleboard_detector_config_t,
     ct_puzzleboard_result_t, ct_status_t,
 };
 use crate::{
-    chessboard_params_default_values, ct_charuco_detector_t, ct_chessboard_detector_t,
-    ct_marker_board_detector_t, ct_puzzleboard_detector_t, panic_message, set_last_error_message,
+    chess_config_default_values, chessboard_params_default_values, ct_charuco_detector_t,
+    ct_chessboard_detector_t, ct_marker_board_detector_t, ct_puzzleboard_detector_t, panic_message,
+    set_last_error_message,
 };
 use std::ffi::c_char;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -190,6 +191,23 @@ pub struct ct_chessboard_detect_all_buffers_t {
     pub corners_buf: *mut ct_chessboard_corner_t,
     pub corners_capacity: usize,
     pub corners_len_out: *mut usize,
+}
+
+// ─── Shared corner configuration ──────────────────────────────────────────────
+
+/// Fill `out` with the corner configuration that the detectors use by default.
+/// Every `ct_chess_config_t` should start from it.
+/// # Safety
+/// `out` must be a valid, properly aligned pointer to a writable
+/// `ct_chess_config_t` storage location. `NULL` is allowed and is a no-op. The
+/// caller retains ownership of the storage.
+#[no_mangle]
+pub unsafe extern "C" fn ct_chess_config_init_default(out: *mut ct_chess_config_t) {
+    // SAFETY: caller contract: if non-null, `out` is a valid writable pointer. NULL → no-op.
+    let Some(out) = (unsafe { out.as_mut() }) else {
+        return;
+    };
+    *out = chess_config_default_values();
 }
 
 // ─── Chessboard exported functions ────────────────────────────────────────────

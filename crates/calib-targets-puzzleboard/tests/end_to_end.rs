@@ -3,39 +3,15 @@
 //! verify every returned `LabeledCorner` is labelled with the expected
 //! master (I, J) coordinates.
 
-use calib_targets::detect::default_chess_config;
+use calib_targets::detect::{default_chess_config, detect_corners, gray_view};
 use calib_targets_chessboard::ChessCorner as TargetCorner;
 use calib_targets_core::GrayImageView;
 use calib_targets_print::{PageSize, PrintableTargetDocument, PuzzleBoardTargetSpec, TargetSpec};
 use calib_targets_puzzleboard::{
     PuzzleBoardDetector, PuzzleBoardParams, PuzzleBoardSearchMode, PuzzleBoardSpec,
 };
-use chess_corners::{CornerDescriptor, Detector as ChessDetector};
 use image::{ImageBuffer, Luma};
 use nalgebra::Point2;
-
-fn adapt(c: &CornerDescriptor) -> TargetCorner {
-    TargetCorner::new(
-        Point2::new(c.x, c.y),
-        // `axes` is `None` only when the upstream orientation fit is
-        // skipped; these fixtures always fit it.
-        c.axes
-            .map(|a| {
-                [
-                    calib_targets_core::AxisEstimate {
-                        angle: a[0].angle,
-                        fit_std_error: a[0].fit_std_error,
-                    },
-                    calib_targets_core::AxisEstimate {
-                        angle: a[1].angle,
-                        fit_std_error: a[1].fit_std_error,
-                    },
-                ]
-            })
-            .expect("orientation fit enabled"),
-        c.response,
-    )
-}
 
 fn render_png_to_gray_image(bundle_bytes: &[u8]) -> ImageBuffer<Luma<u8>, Vec<u8>> {
     let img = image::load_from_memory(bundle_bytes).expect("decode PNG");
@@ -59,13 +35,11 @@ fn render_detect_roundtrip_on_small_puzzleboard() {
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
     // 2) Detect ChESS corners.
-    let cfg = default_chess_config();
-    let mut detector = ChessDetector::new(cfg).expect("build ChESS detector");
-    let descriptors = detector.detect(&gray).expect("ChESS detection");
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
     assert!(
-        descriptors.len() >= 60,
+        corners.len() >= 60,
         "expected at least 60 ChESS corners, got {}",
-        descriptors.len()
+        corners.len()
     );
 
     // 3) Run the PuzzleBoard detector.
@@ -80,13 +54,12 @@ fn render_detect_roundtrip_on_small_puzzleboard() {
     let params = PuzzleBoardParams::for_board(board_spec);
     println!(
         "detected {} ChESS corners on a {}x{} image",
-        descriptors.len(),
+        corners.len(),
         gray.width(),
         gray.height()
     );
     let detector = PuzzleBoardDetector::new(params).expect("detector");
 
-    let corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
     let view = GrayImageView {
         width: gray.width() as usize,
         height: gray.height() as usize,
@@ -157,10 +130,7 @@ fn fixed_board_agrees_with_full_on_whole_view() {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let cfg = default_chess_config();
-    let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
-    let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
-    let corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
 
     let board_spec = PuzzleBoardSpec::with_origin(
         spec.rows,
@@ -226,10 +196,7 @@ fn fixed_board_agrees_across_disjoint_partial_views() {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let cfg = default_chess_config();
-    let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
-    let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
-    let all_corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
+    let all_corners = detect_corners(&gray_view(&gray), &default_chess_config());
 
     let view = GrayImageView {
         width: gray.width() as usize,
@@ -385,9 +352,6 @@ fn run_image_rotation_test(upscale: u32, rotation_deg: u32) {
         _ => panic!("unsupported rotation {rotation_deg}"),
     };
 
-    let cfg = default_chess_config();
-    let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
-
     let board_spec = PuzzleBoardSpec::with_origin(
         spec.rows,
         spec.cols,
@@ -401,8 +365,7 @@ fn run_image_rotation_test(upscale: u32, rotation_deg: u32) {
     let detector = PuzzleBoardDetector::new(params).expect("detector");
 
     // Detect on the original image.
-    let descriptors_orig = chess_detector.detect(&gray_orig).expect("ChESS detection");
-    let corners_orig: Vec<TargetCorner> = descriptors_orig.iter().map(adapt).collect();
+    let corners_orig = detect_corners(&gray_view(&gray_orig), &default_chess_config());
     let view_orig = GrayImageView {
         width: gray_orig.width() as usize,
         height: gray_orig.height() as usize,
@@ -413,8 +376,7 @@ fn run_image_rotation_test(upscale: u32, rotation_deg: u32) {
         .expect("orig decode");
 
     // Detect on the 90° CW rotated image.
-    let descriptors_rot = chess_detector.detect(&gray_rot).expect("ChESS detection");
-    let corners_rot: Vec<TargetCorner> = descriptors_rot.iter().map(adapt).collect();
+    let corners_rot = detect_corners(&gray_view(&gray_rot), &default_chess_config());
     let view_rot = GrayImageView {
         width: gray_rot.width() as usize,
         height: gray_rot.height() as usize,

@@ -54,11 +54,8 @@ large image can take seconds, and editing a parameter should not queue runs.
 
 ## Dependencies
 
-`@vitavision/overlays` `^0.3.0` carries `fromCalibTargets` and the `uncertainty` ellipses. Until that is
-published, link a local build for development without committing it: build it in the lab-ui
-checkout (`bun run build` in `packages/overlays`), `bun pm pack` it, and point a temporary
+`@vitavision/overlays` `^0.3.0` carries `fromCalibTargets`. Until that is published, link a local build
+for development without committing it: build it in the lab-ui checkout (`bun run build` in
+`packages/overlays`), `bun pm pack` it, and point a temporary
 `"@vitavision/overlays": "file:/path/to/vitavision-overlays-<version>.tgz"` at the tarball. Do not commit
 that edit to `package.json` or the resulting `bun.lock`.
-
-Position covariance (`position_covariance` on a corner) draws as uncertainty ellipses when the WASM
-package reports it, and the layer is disabled when it does not.

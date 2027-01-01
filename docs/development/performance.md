@@ -65,14 +65,10 @@ depend on the `chess-corners` version and the machine, so they are produced by
 the campaign (`full_stage_timing`, the published report) rather than recorded
 here.
 
-**Covariance and quality cost.** The corner covariance is off by default
-(`Uncertainty::Off`); enabling it (`Uncertainty::Propagated`) adds a per-frame
-noise estimate plus a per-corner Jacobian, paid for every raw corner, including
-those the grid builder later discards. Measuring the per-detection
-`DetectionQuality` (covariance statistics plus the leave-one-out local check) is
-under 0.5 % of end-to-end. The per-corner local check uses the
-opposite-neighbour line intersection rather than an explicit 8-parameter
-homography fit, which is an order of magnitude costlier.
+**Quality cost.** Measuring the per-detection `DetectionQuality` is under 0.5 % of
+end-to-end. It predicts a corner from the intersection of the lines through its
+opposite neighbours rather than from an explicit 8-parameter homography fit, which
+is an order of magnitude costlier.
 
 The `small.png` grid-build and decode figures include the chessboard wrong-label
 geometry check, which ChArUco keeps enabled — a correctness cost, not a

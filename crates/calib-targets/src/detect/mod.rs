@@ -58,15 +58,11 @@ use crate::{charuco, chessboard, core, marker, puzzleboard};
 #[cfg(feature = "tracing")]
 use tracing::instrument;
 
-// Only the `chess-corners` types the workspace's own public API legitimately
-// exposes are re-exported: `DetectorConfig` and the types of the top-level
-// fields callers routinely set on it. Advanced ChESS tuning types
-// (`ChessConfig`, `RadonConfig`, `SaddlePointConfig`, …) come from the
-// `chess-corners` crate directly — re-exporting the whole upstream surface
-// would freeze it into this crate's semver contract.
-pub use core::{DetectorConfig, ImageRefiner, OnRefinerReject, OrientationMethod};
-#[allow(deprecated, reason = "callers still get the warning")]
-pub use core::{NoiseLevel, Uncertainty};
+// The corner detector's configuration, complete: nobody needs `chess-corners`
+// itself to set it.
+pub use core::{
+    DetectorConfig, ImageRefiner, OnReject, OrientationMethod, SaddlePoint, SearchScale,
+};
 
 #[cfg(feature = "diagnostics")]
 mod diagnose;
@@ -278,24 +274,12 @@ pub fn detect_chessboard(
     chess_cfg: &DetectorConfig,
     params: &chessboard::ChessboardParams,
 ) -> Result<chessboard::ChessboardDetection, DetectError> {
-    let frame = chessboard::detect_corner_frame(img, chess_cfg);
-    let detector = chessboard::ChessboardDetector::new(params.clone())?;
-    let detection = detector
-        .detect(&frame.corners)
+    let corners = detect_corners(img, chess_cfg);
+    chessboard::ChessboardDetector::new(params.clone())?
+        .detect(&corners)
         .ok_or(DetectError::NoDetection {
             target: core::TargetKind::Chessboard,
-        })?;
-    Ok(with_frame_noise(detection, &frame))
-}
-
-/// Record the frame's noise level on a chessboard detection's quality: the
-/// chessboard detector runs on a corner cloud and cannot know it.
-pub(super) fn with_frame_noise(
-    mut detection: chessboard::ChessboardDetection,
-    frame: &chessboard::CornerFrame,
-) -> chessboard::ChessboardDetection {
-    detection.quality = detection.quality.with_noise_sigma(frame.noise_sigma);
-    detection
+        })
 }
 
 /// Multi-component variant of [`detect_chessboard`]: returns every same-board
@@ -313,15 +297,11 @@ pub fn detect_chessboard_all(
     chess_cfg: &DetectorConfig,
     params: &chessboard::ChessboardParams,
 ) -> Vec<chessboard::ChessboardDetection> {
-    let frame = chessboard::detect_corner_frame(img, chess_cfg);
+    let corners = detect_corners(img, chess_cfg);
     let Ok(detector) = chessboard::ChessboardDetector::new(params.clone()) else {
         return Vec::new();
     };
-    detector
-        .detect_all(&frame.corners)
-        .into_iter()
-        .map(|d| with_frame_noise(d, &frame))
-        .collect()
+    detector.detect_all(&corners)
 }
 
 /// Run the ChArUco detector end-to-end: ChESS corners -> grid -> markers -> alignment -> IDs.
@@ -352,7 +332,7 @@ pub fn detect_charuco(
 /// Run the ChArUco detector on a pre-detected corner cloud.
 ///
 /// `corners` is taken as given; of [`params.chess`](charuco::CharucoParams::chess)
-/// only the uncertainty settings are read, for the few corners the detector
+/// only the refiner is read, for the few corners the detector
 /// re-detects itself (see [`charuco::CharucoDetector::detect_with_corners`]).
 pub fn detect_charuco_with_corners(
     img: &core::GrayImageView<'_>,

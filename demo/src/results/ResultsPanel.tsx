@@ -1,13 +1,11 @@
-import { Badge, Button, Callout, ErrorBox, Field, SegmentedControl, Skeleton } from "@vitavision/ui";
+import { Badge, Button, Callout, ErrorBox, Skeleton } from "@vitavision/ui";
 import { useMemo } from "react";
 
 import { downloadText } from "../lib/download";
 import { useAppState, useDispatch } from "../state/AppContext";
 import type { DetectInput, DetectOutcome } from "../worker/protocol";
 import { CornerTable } from "./CornerTable";
-import { cornerRows, hasCovariance, itemFacts, summaryFacts } from "./model";
-
-const ELLIPSE_SCALES = [10, 50, 200].map((scale) => ({ value: String(scale), label: `×${scale}` }));
+import { cornerRows, itemFacts, summaryFacts } from "./model";
 
 function Facts({ facts }: { facts: [string, string][] }) {
   return (
@@ -52,7 +50,6 @@ export function ResultsPanel() {
   if (payload === null) return null;
 
   const stale = run.rev !== state.rev;
-  const covariance = hasCovariance(payload);
   const found = rows.length > 0;
   const facts = found ? summaryFacts(payload) : [];
   const selected = selectedId !== null ? itemFacts(payload, rows, selectedId) : null;
@@ -77,26 +74,6 @@ export function ResultsPanel() {
       )}
 
       {facts.length > 0 && <Facts facts={facts} />}
-
-      {covariance ? (
-        <Field
-          label="Uncertainty ellipse size"
-          description="Drawn as 1σ times this factor; σ is a small fraction of a pixel."
-        >
-          <SegmentedControl
-            value={String(state.ellipseScale)}
-            options={ELLIPSE_SCALES}
-            onValueChange={(value) => dispatch({ type: "setEllipseScale", scale: Number(value) })}
-            size="sm"
-          />
-        </Field>
-      ) : (
-        found && (
-          <p className="text-xs text-fg-muted">
-            This result carries no position covariance, so there are no ellipses to draw.
-          </p>
-        )
-      )}
 
       {selected && (
         <section aria-label="Selected item" className="rounded-control border border-line bg-raised p-2.5">

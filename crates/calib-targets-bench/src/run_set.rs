@@ -23,7 +23,7 @@ use crate::SCHEMA_VERSION;
 /// [`run_report_for_params`]'s argument count low (the workspace denies
 /// `too_many_arguments`).
 pub struct RunContext<'a> {
-    /// Low-level ChESS corner detector config (e.g. `orientation_method`).
+    /// Low-level ChESS corner detector config (e.g. `orientation`).
     pub chess_cfg: &'a DetectorConfig,
     /// Which detection engine to drive (pipeline vs raw grid).
     pub engine: Engine,

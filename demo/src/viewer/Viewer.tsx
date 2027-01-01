@@ -2,7 +2,7 @@ import { ErrorBox } from "@vitavision/ui";
 import { useMemo } from "react";
 
 import { useAppState, useDispatch } from "../state/AppContext";
-import { cornerRows, detectionOf, hasCovariance, itemLabel } from "../results/model";
+import { cornerRows, detectionOf, itemLabel } from "../results/model";
 import { ViewerStage } from "./ViewerStage";
 
 export function Viewer() {
@@ -13,7 +13,6 @@ export function Viewer() {
   const payload = run.status === "done" ? run.outcome.payload : null;
   const detection = useMemo(() => (payload === null ? null : detectionOf(payload)), [payload]);
   const rows = useMemo(() => (payload === null ? [] : cornerRows(payload)), [payload]);
-  const covariance = useMemo(() => payload !== null && hasCovariance(payload), [payload]);
 
   return (
     <div className="relative h-full w-full bg-canvas">
@@ -29,10 +28,8 @@ export function Viewer() {
           key={image.key}
           image={image}
           detection={detection}
-          covariance={covariance}
           layers={state.layers}
           onLayer={(layer, visible) => dispatch({ type: "setLayer", layer, visible })}
-          ellipseScale={state.ellipseScale}
           selectedId={state.selectedId}
           onSelect={(id) => dispatch({ type: "select", id })}
           describe={(id) => (payload === null ? null : itemLabel(payload, rows, id))}

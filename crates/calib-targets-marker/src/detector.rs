@@ -10,7 +10,7 @@ use crate::types::{CircleMatch, MarkerBoardDetection, MarkerBoardParams};
 
 use nalgebra::Point2;
 
-use calib_targets_chessboard::{detect_corner_frame, ChessCorner};
+use calib_targets_chessboard::ChessCorner;
 use calib_targets_chessboard::{ChessboardDetection, ChessboardDetector as ChessDetector};
 use calib_targets_core::{
     Coord, GrayImageView, GridAlignment, LabeledCorner, TargetDetection, TargetKind,
@@ -162,9 +162,6 @@ impl MarkerBoardDetector {
     /// for [`Self::detect_with_corners`] when you already have a corner cloud
     /// (a custom upstream, or one shared across detectors).
     ///
-    /// Running the corner pass itself, it also knows the frame's noise level
-    /// and records it on the result's [`quality`](MarkerBoardDetection::quality).
-    ///
     /// # Errors
     ///
     /// See [`MarkerBoardDetectError`].
@@ -172,10 +169,7 @@ impl MarkerBoardDetector {
         &self,
         image: &GrayImageView<'_>,
     ) -> Result<MarkerBoardDetection, MarkerBoardDetectError> {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let mut result = self.detect_with_corners(image, &frame.corners)?;
-        result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        Ok(result)
+        self.detect_with_corners(image, &self.detect_corners(image))
     }
 
     /// Full detection from a pre-detected corner cloud, using image-space
@@ -210,12 +204,7 @@ impl MarkerBoardDetector {
         Result<MarkerBoardDetection, MarkerBoardDetectError>,
         MarkerBoardDiagnostics,
     ) {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let (mut result, diagnostics) = self.diagnose_with_corners(image, &frame.corners);
-        if let Ok(result) = &mut result {
-            result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        }
-        (result, diagnostics)
+        self.diagnose_with_corners(image, &self.detect_corners(image))
     }
 
     /// Full detection using image-space circle scoring, additionally

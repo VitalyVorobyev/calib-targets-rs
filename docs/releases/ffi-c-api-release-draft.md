@@ -1,9 +1,9 @@
-# calib-targets 0.19.1
+# calib-targets 0.20.0
 
-Moves to `chess-corners` 2.4. Detection results are unchanged. The corner settings
-and the position covariance that `chess-corners` 3.0 removes are now deprecated; the
-header says which value to set instead. See the
-[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0191--2027-01-01).
+Moves to `chess-corners` 3.0. Detection results of the default configuration are
+unchanged, except for a few re-detected ChArUco corners. The corner config has four
+settings, and corners no longer carry a position covariance. See the
+[migration guide](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/docs/migrations/0.20.0.md#c-abi-700).
 
 ## Native C API archives
 
@@ -18,14 +18,11 @@ The C ABI carries **its own version**, independent of the Rust workspace,
 because it evolves on a different cadence. The archive filename is the ABI
 version, not the workspace version.
 
-## ABI 6.0.5
+## ABI 7.0.0
 
-Workspace 0.19.1 ships the 6.0.5 native ABI, as 0.18.2 and 0.19.0 did, with no
-type, layout or symbol change since 6.0.0: a caller built against 6.0.0–6.0.4 links
-and runs unchanged. A caller
-built against 5.x or earlier must relink and rebuild every caller-allocated
-array, because several structs differ in size. Older ABI history is in
-[`CHANGELOG.md`](../../CHANGELOG.md) and the
+`ct_chess_config_t`, the corner structs and `ct_detection_quality_t` are smaller, and
+`ct_chess_config_init_default` is new. Every caller must be rebuilt against the new
+header. Older ABI history is in [`CHANGELOG.md`](../../CHANGELOG.md) and the
 [0.16 migration guide](../migrations/0.16.0.md).
 
 ## Verifying an archive

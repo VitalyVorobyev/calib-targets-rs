@@ -32,7 +32,6 @@ serde_json.workspace = true
 
 [dev-dependencies]
 image.workspace = true
-chess-corners = { workspace = true, features = ["rayon"] }
 calib-targets-chessboard.workspace = true
 
 [package.metadata.docs.rs]

@@ -14,13 +14,10 @@ use serde::{Deserialize, Serialize};
 pub struct PuzzleBoardParams {
     /// ChESS corner front-end configuration for the main detection pass.
     ///
-    /// Defaults to [`default_chess_config`]. Override it to run the corner
-    /// pass coarse-to-fine (`MultiscaleConfig::Pyramid`) on large frames, or
-    /// to pre-upscale low-resolution boards (`UpscaleConfig::Fixed`) whose
-    /// corners would otherwise fall inside the ChESS ring margin. Corner
-    /// positions are always reported in input-image pixels regardless; an
-    /// upscaled pass reports a position covariance only with an image refiner
-    /// (interpolated pixels carry correlated noise).
+    /// Defaults to [`default_chess_config`]. Set its
+    /// [`scale`](DetectorConfig::scale) to detect on an enlarged copy when the
+    /// squares are small, or on a reduced one to save time on large frames;
+    /// corner positions are always in input-image pixels.
     ///
     /// Every whole-image entry point runs this front-end over the input image
     /// to produce the corner cloud:

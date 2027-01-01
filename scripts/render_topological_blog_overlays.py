@@ -547,7 +547,7 @@ def render_image(path: Path, out_dir: Path, args: argparse.Namespace) -> dict[st
     )
     chess_cfg = ct.ChessConfig(
         threshold=args.chess_threshold,
-        orientation_method=args.orientation_method,
+        orientation=args.orientation,
     )
     payload = ct.trace_chessboard_topological(
         image,
@@ -680,7 +680,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--min-corner-strength", type=float, default=0.0)
     parser.add_argument("--min-labeled-corners", type=int, default=8)
     parser.add_argument("--max-components", type=int, default=3)
-    parser.add_argument("--orientation-method", choices=["ring_fit", "disk_fit"], default="ring_fit")
+    parser.add_argument("--orientation", choices=["ring_fit", "disk_fit"], default="ring_fit")
     parser.add_argument("--pre-blur-sigma", type=float, default=0.0)
     parser.add_argument("--upscale", type=float, default=1.0)
     parser.add_argument("--axis-align-tol-deg", type=float, default=15.0)
@@ -720,7 +720,7 @@ def main() -> None:
             "min_corner_strength": args.min_corner_strength,
             "min_labeled_corners": args.min_labeled_corners,
             "max_components": args.max_components,
-            "orientation_method": args.orientation_method,
+            "orientation": args.orientation,
             "pre_blur_sigma": args.pre_blur_sigma,
             "upscale": args.upscale,
             "axis_align_tol_deg": args.axis_align_tol_deg,

@@ -70,11 +70,7 @@ pub(crate) fn cmd_diagnose(args: DiagnoseArgs) -> ExitCode {
     };
 
     let mut chess_cfg = default_chess_config();
-    // `DetectorConfig::orientation_method` is `Option<_>` since
-    // chess-corners 1.0 (`None` skips the axis fit). The bench always
-    // fits orientation; `--orientation-method` still selects only which
-    // fit to run.
-    chess_cfg.orientation_method = Some(args.orientation_method.into());
+    chess_cfg.orientation = Some(args.orientation.into());
     let corners = detect_corners(&gray_view(&upscaled), &chess_cfg);
     // The topological builder is the only builder; always run its diagnosis.
     let _ = (sub_idx, base_path);

@@ -25,8 +25,7 @@ use super::types::{measure_quality, ChessboardCorner, ChessboardDetection};
 /// `cell_size` is the grid pitch in pixels recorded on the result (see
 /// [`ChessboardDetection::cell_size`]). The delivered corner set's
 /// [`quality`](ChessboardDetection::quality) is measured here, once per
-/// detection, without the frame's noise level (this stage never sees the
-/// image).
+/// detection.
 pub(crate) fn build_detection(
     corners: &[CornerAug],
     grow: &GrowResult,
@@ -49,7 +48,6 @@ pub(crate) fn build_detection(
         let c = &corners[e.source_index];
         chessboard_corners.push(ChessboardCorner {
             position: e.image_position,
-            position_covariance: c.position_covariance,
             grid: e.coord,
             input_index: c.input_index,
             score: c.strength,

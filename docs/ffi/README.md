@@ -52,28 +52,17 @@ Per-family outputs:
 | Marker board | `ct_marker_board_result_t` (detection, optional alignment) | `ct_labeled_corner_t` |
 | PuzzleBoard | `ct_puzzleboard_result_t` (alignment, edge/bit statistics, master origin) | `ct_labeled_corner_t` (master-board `(I, J)` labels) |
 
-Both corner structs end with `has_position_covariance` and
-`position_covariance` (`ct_position_covariance_t { xx, xy, yy }`, px², image
-frame): the covariance of `position`, valid when the flag is `CT_TRUE`. It is
-`CT_FALSE` under `CT_UNCERTAINTY_OFF` (the zero-initialised default — set
-`CT_UNCERTAINTY_PROPAGATED` to measure it), with an upscale stage, or when the
-frame's noise estimate declined (typical of JPEG input — set
-`ct_chess_config_t::noise_sigma`, read only under
-`CT_UNCERTAINTY_PROPAGATED`).
+Every result header ends with `quality` (`ct_detection_quality_t`), which says how
+well each corner agrees with its neighbours: `local_residual_count` corners had at
+least 6 of their 8 grid neighbours and were predicted from them alone;
+`local_residual_rms_px` is the RMS distance to those predictions, with
+`has_value == CT_FALSE` when there were none.
 
-Every result header ends with `quality` (`ct_detection_quality_t`), the
-detection's localization-quality summary. Each `ct_optional_f32_t` member has
-`has_value == CT_FALSE` when unavailable:
-
-| Field | Meaning |
-|---|---|
-| `noise_sigma` | Image noise (gray levels) the covariances used; unset under `CT_UNCERTAINTY_OFF` or when the estimate declined. |
-| `covariance_coverage` | Fraction of delivered corners carrying a covariance. |
-| `median_sigma_px`, `p95_sigma_px` | Median / 95th-percentile per-corner σ (least certain direction), px. |
-| `local_residual_count`, `local_residual_rms_px` | Corners with ≥ 6 of 8 grid neighbours; RMS of their leave-one-out residual (corner predicted from its neighbours alone), px. |
-| `variance_factor_count`, `variance_factor` | Robust variance factor σ̂₀² of those residuals whitened by the corner's and the prediction's covariance: ≈ 1 the covariances describe the local scatter, > 1 overconfident (expected on real images). Frame-comparable, not pass/fail. |
-
-See [Corner uncertainty & detection quality](https://vitalyvorobyev.github.io/calib-targets-rs/book/uncertainty.html).
+The corner config `ct_chess_config_t` has the four settings of `chess-corners`:
+`threshold`, `scale` (`CT_SCALE_*`), `refiner` (`CT_IMAGE_REFINER_*`, with
+`refiner_radius` and `on_reject`) and `orientation` (`CT_ORIENTATION_*`). Fill it
+with `ct_chess_config_init_default` and change what you need. No `CT_SCALE_*` is `0`,
+so a zero-filled config is an error.
 
 PuzzleBoard decode knobs live in `ct_puzzleboard_decode_config_t`:
 `search_mode` (`CT_PUZZLEBOARD_SEARCH_MODE_{FULL,FIXED_BOARD}`), `scoring_mode`

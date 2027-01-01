@@ -49,16 +49,8 @@ int main(int argc, char **argv) {
     ct_native_gray_image_buffer_reset(&image);
     return 1;
   }
-  const std::size_t with_cov = ct_native_count_valid_covariances(corners.data(), corners.size());
-  if (with_cov == static_cast<std::size_t>(-1) || with_cov * 10 < corners.size() * 9) {
-    std::cerr << "unexpected position covariances: valid=" << with_cov << " of "
-              << corners.size() << "\n";
-    ct_native_gray_image_buffer_reset(&image);
-    return 1;
-  }
   if (!ct_native_quality_is_sane(&result.quality, corners.size())) {
-    std::cerr << "unexpected detection quality: coverage=" << result.quality.covariance_coverage
-              << " local=" << result.quality.local_residual_count << "\n";
+    std::cerr << "unexpected detection quality: local=" << result.quality.local_residual_count << "\n";
     ct_native_gray_image_buffer_reset(&image);
     return 1;
   }

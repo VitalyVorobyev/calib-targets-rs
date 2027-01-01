@@ -1,48 +1,9 @@
 [package]
 name = "calib-targets-ffi"
-# Version pinned (not inherited) because the C ABI evolves
-# independently of the Rust crate workspace. v1.0.0 marked the
-# args/buffers struct redesign of the `*_detect_all` entry points
-# (breaking change vs the 0.8 surface). v2.0.0 drops a now-dead field
-# from `ct_charuco_detector_params_t` (a struct-layout-breaking ABI
-# change) after the legacy ChArUco vote matcher — its sole consumer —
-# was retired; see the CHANGELOG Breaking section for details. v3.0.0
-# follows the chess-corners 1.0 migration: `ct_chess_params_t` collapses
-# `threshold_rel` + `threshold_abs` into one absolute `threshold` and drops
-# `descriptor_use_radius10`, `ct_chessboard_advanced_t` drops
-# `max_fit_rms_ratio`, and the now-unused `ct_optional_bool_t` type is
-# removed — three struct-layout-breaking changes. v4.0.0 renames the three
-# `ct_*_detector_detect_diagnostics_json` entry points to
-# `ct_*_detector_diagnose_json` (exported-symbol renames), and grows two
-# PuzzleBoard structs: `ct_puzzleboard_decode_config_t` gains `symmetry_mode`
-# and `ct_puzzleboard_result_t` gains the three period-3 consensus fields —
-# both struct-layout-breaking. v5.0.0 reshapes the marker-board surface after
-# issue #96: `ct_marker_board_layout_t` gains `circle_diameter_rel` — the one
-# place the printed disk size is now stated — `ct_circle_score_params_t` loses
-# the `diameter_frac` copy of it, and `ct_circle_match_params_t` loses
-# `max_distance_cells`, a pre-alignment cell-distance gate the new
-# hypothesis-and-verify frame search has no use for. Three struct-layout
-# breaking changes. v6.0.0 follows chess-corners 1.6: `ct_chess_config_t`
-# appends `noise_sigma` and `uncertainty` (struct-layout-breaking; both are
-# zero-initialisation safe), and `ct_labeled_corner_t` /
-# `ct_chessboard_corner_t` append `has_position_covariance` +
-# `position_covariance` (`ct_position_covariance_t`), the per-corner position
-# covariance — struct-layout-breaking for the output arrays. Also in 6.0.0
-# (still unreleased): the four detection result headers
-# (`ct_chessboard_result_t`, `ct_charuco_result_t`, `ct_marker_board_result_t`,
-# `ct_puzzleboard_result_t`) append `quality` (`ct_detection_quality_t`), the
-# per-detection localization-quality summary. And, following chess-corners 2.0
-# (still within the unreleased 6.0.0): `ct_refiner_config_t` drops the
-# Förstner tuning (`forstner`, `ct_forstner_config_t`, and the
-# `CT_REFINER_KIND_FORSTNER = 2` tag) — struct-layout-breaking — and
-# `ct_uncertainty_t` renumbers to `CT_UNCERTAINTY_OFF = 0`,
-# `CT_UNCERTAINTY_PROPAGATED = 1`, so a zero-initialised config reports no
-# covariance, the new default. Also within 6.0.0: `ct_charuco_detector_params_t`
-# replaces its `scan` block (`ct_scan_decode_config_t`, removed) with a flat
-# `inset_frac`, and `ct_charuco_board_spec_t` gains `border_bits` — the board
-# describes its marker ring — and `ct_puzzleboard_params_t` drops the unread
-# `px_per_square`. All struct-layout-breaking.
-version = "6.0.5"
+# Version pinned (not inherited) because the C ABI evolves independently of the
+# Rust crates: any change of a struct's layout or of an exported symbol is a new
+# major version. CHANGELOG.md and docs/ffi/README.md say what changed in each.
+version = "7.0.0"
 description = "C ABI scaffold for calib-targets"
 edition.workspace = true
 license.workspace = true
@@ -84,7 +45,6 @@ package-archive = ["dep:flate2", "dep:tar", "dep:zip"]
 # generated header is stable across build configurations.
 calib-targets = { workspace = true, features = ["diagnostics"] }
 cbindgen = { workspace = true, optional = true }
-chess-corners.workspace = true
 flate2 = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

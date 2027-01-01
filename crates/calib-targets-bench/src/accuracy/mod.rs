@@ -4,8 +4,7 @@
 //! with exactly known corner positions ([`render`]), runs the family's
 //! detector with its default parameters, and scores every delivered corner
 //! against the truth ([`metrics`]): recall, **wrong labels** (must be 0),
-//! RMS error, bias, and the variance factor of the reported covariances
-//! against the true errors, next to the detection's own
+//! RMS error and bias, next to the detection's own
 //! [`DetectionQuality`](calib_targets::DetectionQuality).
 //!
 //! # Condition grid
@@ -27,10 +26,7 @@
 //! 64 conditions per family plus 16 distorted ones, for the four families
 //! and each refiner under test. Every image is rendered with 16 × 16
 //! stratified samples per pixel; the sub-sample jitter and the noise are
-//! seeded from the condition, so a run is reproducible bit for bit. The
-//! position covariance is switched on (`Uncertainty::Propagated`; the
-//! production default is `Off`) with the noise estimated by the detector from
-//! each image, so its variance factor can be scored against the truth.
+//! seeded from the condition, so a run is reproducible bit for bit.
 //!
 //! [`quick_conditions`] is the small subset the integration test and
 //! `bench accuracy --quick` run.
@@ -90,14 +86,8 @@ impl Refiner {
         }
     }
 
-    /// The workspace default `cfg` with this refiner and the covariance
-    /// switched on.
-    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
+    /// The workspace default `cfg` with this refiner.
     pub fn apply(self, cfg: DetectorConfig) -> DetectorConfig {
-        use chess_corners::{NoiseLevel, Uncertainty};
-        let cfg = cfg.with_uncertainty(Uncertainty::Propagated {
-            noise: NoiseLevel::Estimate,
-        });
         match self {
             Refiner::CenterOfMass => cfg.without_refiner(),
             Refiner::SaddlePoint => cfg,
@@ -432,19 +422,6 @@ pub struct Summary {
     pub max_rmse_px: Option<f64>,
     /// Median of the per-condition |bias|, px.
     pub median_abs_bias_px: Option<f64>,
-    /// Median per-condition variance factor against the truth (mean form).
-    pub median_sigma0_sq_truth: Option<f64>,
-    /// Worst per-condition variance factor against the truth (mean form).
-    pub max_sigma0_sq_truth: Option<f64>,
-    /// Median per-condition robust variance factor against the truth.
-    pub median_sigma0_sq_truth_robust: Option<f64>,
-    /// Median of the detections' own local variance factor.
-    pub median_variance_factor: Option<f64>,
-    /// Spearman rank correlation, over conditions, between the detection's
-    /// local variance factor and the robust truth factor.
-    pub variance_factor_rank_corr: Option<f64>,
-    /// Lowest per-condition covariance coverage.
-    pub min_coverage: Option<f64>,
 }
 
 fn median(mut v: Vec<f64>) -> Option<f64> {
@@ -458,39 +435,6 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
     } else {
         0.5 * (v[n / 2 - 1] + v[n / 2])
     })
-}
-
-fn ranks(v: &[f64]) -> Vec<f64> {
-    let mut idx: Vec<usize> = (0..v.len()).collect();
-    idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
-    let mut r = vec![0.0; v.len()];
-    let mut k = 0;
-    while k < idx.len() {
-        let mut end = k;
-        while end + 1 < idx.len() && v[idx[end + 1]] == v[idx[k]] {
-            end += 1;
-        }
-        let avg = 0.5 * (k + end) as f64;
-        for &i in &idx[k..=end] {
-            r[i] = avg;
-        }
-        k = end + 1;
-    }
-    r
-}
-
-fn spearman(pairs: &[(f64, f64)]) -> Option<f64> {
-    if pairs.len() < 3 {
-        return None;
-    }
-    let a = ranks(&pairs.iter().map(|p| p.0).collect::<Vec<_>>());
-    let b = ranks(&pairs.iter().map(|p| p.1).collect::<Vec<_>>());
-    let n = a.len() as f64;
-    let (ma, mb) = (a.iter().sum::<f64>() / n, b.iter().sum::<f64>() / n);
-    let cov: f64 = a.iter().zip(&b).map(|(x, y)| (x - ma) * (y - mb)).sum();
-    let va: f64 = a.iter().map(|x| (x - ma).powi(2)).sum();
-    let vb: f64 = b.iter().map(|y| (y - mb).powi(2)).sum();
-    (va > 0.0 && vb > 0.0).then(|| cov / (va * vb).sqrt())
 }
 
 /// Per (family, refiner) aggregates, in report order.
@@ -512,16 +456,6 @@ pub fn summarize(rows: &[Row]) -> Vec<Summary> {
                 scores.iter().filter_map(|s| f(s)).collect::<Vec<_>>()
             };
             let rmse = opt(&|s| s.rmse_px);
-            let truth = opt(&|s| s.sigma0_sq_truth);
-            let pairs: Vec<(f64, f64)> = scores
-                .iter()
-                .filter_map(|s| {
-                    Some((
-                        f64::from(s.quality.variance_factor?),
-                        s.sigma0_sq_truth_robust?,
-                    ))
-                })
-                .collect();
             Summary {
                 family,
                 refiner,
@@ -533,15 +467,6 @@ pub fn summarize(rows: &[Row]) -> Vec<Summary> {
                 median_rmse_px: median(rmse.clone()),
                 max_rmse_px: rmse.iter().copied().reduce(f64::max),
                 median_abs_bias_px: median(opt(&|s| s.bias_px.map(|b| b[0].hypot(b[1])))),
-                median_sigma0_sq_truth: median(truth.clone()),
-                max_sigma0_sq_truth: truth.iter().copied().reduce(f64::max),
-                median_sigma0_sq_truth_robust: median(opt(&|s| s.sigma0_sq_truth_robust)),
-                median_variance_factor: median(opt(&|s| s.quality.variance_factor.map(f64::from))),
-                variance_factor_rank_corr: spearman(&pairs),
-                min_coverage: scores
-                    .iter()
-                    .map(|s| f64::from(s.quality.covariance_coverage))
-                    .reduce(f64::min),
             }
         })
         .collect()
@@ -582,13 +507,13 @@ pub fn markdown(report: &Report) -> String {
     );
     let _ = writeln!(
         s,
-        "| family | refiner | detected | wrong | recall | RMSE med / max px | |bias| med px | σ̂₀² truth med / max | σ̂₀² truth robust | local σ̂₀² med | ρ(local, truth) | min coverage |"
+        "| family | refiner | detected | wrong | recall | RMSE med / max px | |bias| med px |"
     );
-    let _ = writeln!(s, "|---|---|---|---|---|---|---|---|---|---|---|---|");
+    let _ = writeln!(s, "|---|---|---|---|---|---|---|");
     for m in &report.summary {
         let _ = writeln!(
             s,
-            "| {} | {} | {}/{} | {} | {:.3} | {} / {} | {} | {} / {} | {} | {} | {} | {} |",
+            "| {} | {} | {}/{} | {} | {:.3} | {} / {} | {} |",
             m.family.label(),
             m.refiner.label(),
             m.detected,
@@ -598,24 +523,18 @@ pub fn markdown(report: &Report) -> String {
             fmt(m.median_rmse_px, 3),
             fmt(m.max_rmse_px, 3),
             fmt(m.median_abs_bias_px, 3),
-            fmt(m.median_sigma0_sq_truth, 2),
-            fmt(m.max_sigma0_sq_truth, 2),
-            fmt(m.median_sigma0_sq_truth_robust, 2),
-            fmt(m.median_variance_factor, 2),
-            fmt(m.variance_factor_rank_corr, 2),
-            fmt(m.min_coverage, 2),
         );
     }
     let _ = writeln!(
         s,
-        "\n## Per condition\n\n| condition | refiner | size | matched/gt | wrong | RMSE px | bias px | σ̂₀² truth | σ̂₀² robust | local σ̂₀² | local RMS px | noise est |\n|---|---|---|---|---|---|---|---|---|---|---|---|"
+        "\n## Per condition\n\n| condition | refiner | size | matched/gt | wrong | RMSE px | bias px | local RMS px |\n|---|---|---|---|---|---|---|---|"
     );
     for r in &report.rows {
         match &r.score {
             Some(sc) => {
                 let _ = writeln!(
                     s,
-                    "| {} | {} | {}×{} | {}/{} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                    "| {} | {} | {}×{} | {}/{} | {} | {} | {} | {} |",
                     r.condition.label(),
                     r.refiner.label(),
                     r.image_size[0],
@@ -628,17 +547,13 @@ pub fn markdown(report: &Report) -> String {
                         || "–".to_string(),
                         |b| format!("({:+.3}, {:+.3})", b[0], b[1])
                     ),
-                    fmt(sc.sigma0_sq_truth, 2),
-                    fmt(sc.sigma0_sq_truth_robust, 2),
-                    fmt(sc.quality.variance_factor.map(f64::from), 2),
                     fmt(sc.quality.local_residual_rms_px.map(f64::from), 3),
-                    fmt(sc.quality.noise_sigma.map(f64::from), 2),
                 );
             }
             None => {
                 let _ = writeln!(
                     s,
-                    "| {} | {} | {}×{} | miss: {} | | | | | | | | |",
+                    "| {} | {} | {}×{} | miss: {} | | | | |",
                     r.condition.label(),
                     r.refiner.label(),
                     r.image_size[0],
@@ -687,13 +602,5 @@ mod tests {
             serde_json::to_value(calib_targets::TargetKind::PuzzleBoard).unwrap(),
             serde_json::json!(Family::PuzzleBoard.label())
         );
-    }
-
-    #[test]
-    fn spearman_ranks() {
-        let up: Vec<(f64, f64)> = (0..5).map(|k| (k as f64, (k * k) as f64)).collect();
-        assert!((spearman(&up).unwrap() - 1.0).abs() < 1e-12);
-        let down: Vec<(f64, f64)> = (0..5).map(|k| (k as f64, -(k as f64))).collect();
-        assert!((spearman(&down).unwrap() + 1.0).abs() < 1e-12);
     }
 }

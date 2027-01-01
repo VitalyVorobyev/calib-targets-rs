@@ -6,26 +6,6 @@ import type { TargetDetection } from "@vitavision/overlays";
 
 import type { DetectPayload } from "../worker/protocol";
 
-/** A position covariance in px^2: the fields `position_covariance` carries when the build has it. */
-export interface Covariance {
-  xx: number;
-  xy: number;
-  yy: number;
-}
-
-/** The covariance a corner carries, if this build of the WASM package reports one. */
-function covarianceOf(corner: object): Covariance | null {
-  const cov = (corner as { position_covariance?: Covariance | null }).position_covariance;
-  return cov && Number.isFinite(cov.xx + cov.xy + cov.yy) ? cov : null;
-}
-
-/** Largest 1-sigma semi-axis in px: the square root of the covariance's larger eigenvalue. */
-export function sigmaMax({ xx, xy, yy }: Covariance): number {
-  const mean = (xx + yy) / 2;
-  const larger = mean + Math.hypot((xx - yy) / 2, xy);
-  return larger > 0 ? Math.sqrt(larger) : 0;
-}
-
 /** The overlay's detection for a payload. */
 export function detectionOf(payload: DetectPayload): TargetDetection {
   switch (payload.kind) {
@@ -53,29 +33,22 @@ export interface CornerRow {
   /** The target's own id (ChArUco corner id, PuzzleBoard master id); null where the detector has none. */
   targetId: number | null;
   score: number;
-  /** Largest 1-sigma semi-axis, px; null when the result carries no covariance. */
-  sigma: number | null;
 }
 
 export function cornerRows(payload: DetectPayload): CornerRow[] {
   if (payload.kind === "corners") {
-    return payload.corners.map((corner, index) => {
-      const cov = covarianceOf(corner);
-      return {
-        id: `corner-${index}`,
-        index,
-        x: corner.position[0],
-        y: corner.position[1],
-        grid: null,
-        targetId: null,
-        score: corner.strength,
-        sigma: cov ? sigmaMax(cov) : null,
-      };
-    });
+    return payload.corners.map((corner, index) => ({
+      id: `corner-${index}`,
+      index,
+      x: corner.position[0],
+      y: corner.position[1],
+      grid: null,
+      targetId: null,
+      score: corner.strength,
+    }));
   }
   const corners = payload.detection?.corners ?? [];
   return corners.map((corner, index) => {
-    const cov = covarianceOf(corner);
     const targetId = "id" in corner ? corner.id : null;
     return {
       id: `corner-${index}`,
@@ -85,15 +58,8 @@ export function cornerRows(payload: DetectPayload): CornerRow[] {
       grid: corner.grid ? { i: corner.grid.u, j: corner.grid.v } : null,
       targetId,
       score: corner.score,
-      sigma: cov ? sigmaMax(cov) : null,
     };
   });
-}
-
-/** Whether any corner of the payload carries a covariance, i.e. whether ellipses can be drawn. */
-export function hasCovariance(payload: DetectPayload): boolean {
-  const corners = payload.kind === "corners" ? payload.corners : (payload.detection?.corners ?? []);
-  return corners.some((corner) => covarianceOf(corner) !== null);
 }
 
 /** Facts about the found target as label/value pairs, for the results panel. */
@@ -136,7 +102,6 @@ export function itemFacts(payload: DetectPayload, rows: readonly CornerRow[], id
     if (row.grid) facts.push(["(i, j)", `(${row.grid.i}, ${row.grid.j})`]);
     if (row.targetId !== null) facts.push(["id", String(row.targetId)]);
     facts.push(["score", row.score.toFixed(2)], ["x, y", `${row.x.toFixed(2)}, ${row.y.toFixed(2)} px`]);
-    if (row.sigma !== null) facts.push(["σ max", `${row.sigma.toFixed(3)} px`]);
     return facts;
   }
   if (part === "marker" && payload.kind === "charuco") {

@@ -49,15 +49,15 @@ matching_tolerance_px = 3.0
 [[variants]]
 id = "ring"
 primary = true
-orientation_method = "ring_fit"
+orientation = "ring_fit"
 enable_geometry_only_recovery = true
 
 [[variants]]
 id = "ring-without-geometry-recovery"
-orientation_method = "ring_fit"
+orientation = "ring_fit"
 enable_geometry_only_recovery = false
 
 [[variants]]
 id = "disk"
-orientation_method = "disk_fit"
+orientation = "disk_fit"
 enable_geometry_only_recovery = true

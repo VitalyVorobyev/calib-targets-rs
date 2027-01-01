@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use calib_targets::chessboard::{
-    detect_corner_frame, ChessCorner, ChessboardDetector, ChessboardParams,
+    detect_corners, ChessCorner, ChessboardDetector, ChessboardParams,
 };
 use calib_targets::detect::{gray_view, DetectorConfig};
 use calib_targets::DetectionQuality;
@@ -48,8 +48,7 @@ pub struct RunOutcome {
     pub elapsed_ms: f64,
     /// Detector output (`None` if no chessboard was found).
     pub detection: Option<BaselineImage>,
-    /// The detection's [`DetectionQuality`], with the frame's noise level
-    /// filled in. Report-only — never part of a baseline. `None` when no
+    /// The detection's [`DetectionQuality`]. Report-only — never part of a baseline. `None` when no
     /// chessboard was found or the engine reports none ([`Engine::Grid`]).
     pub quality: Option<DetectionQuality>,
     /// The actual image fed to the detector (post-crop, post-upscale).
@@ -62,7 +61,7 @@ pub struct RunOutcome {
 /// and return one [`RunOutcome`] per sub-snap.
 ///
 /// `chess_cfg` controls the low-level ChESS corner detector (e.g.
-/// `orientation_method`). Pass `&default_chess_config()` for the standard
+/// `orientation`). Pass `&default_chess_config()` for the standard
 /// workspace defaults.
 pub fn run_entry(
     image_path: &Path,
@@ -116,21 +115,14 @@ pub fn run_snap(
 ) -> Result<RunOutcome, std::io::Error> {
     let (snap, origin) = extract_snap(img, entry, k)?;
     let upscaled = upscale_snap(snap, entry.upscale);
-    let chess_cfg = corner_config_for_fed_image(chess_cfg, entry.upscale);
 
     let started = Instant::now();
-    let frame = detect_corner_frame(&gray_view(&upscaled), &chess_cfg);
+    let corners = detect_corners(&gray_view(&upscaled), chess_cfg);
     // The stable `ChessboardDetection` carries `cell_size`, so the pipeline
     // baseline reads it straight off the hot `detect()` path.
     let (baseline_image, quality) = match engine {
-        Engine::Pipeline => match run_pipeline_engine(params, &frame.corners) {
-            Some((image, quality)) => (
-                Some(image),
-                Some(quality.with_noise_sigma(frame.noise_sigma)),
-            ),
-            None => (None, None),
-        },
-        Engine::Grid => (run_grid_engine(params, &frame.corners), None),
+        Engine::Pipeline => run_pipeline_engine(params, &corners).unzip(),
+        Engine::Grid => (run_grid_engine(params, &corners), None),
     };
     let elapsed_ms = started.elapsed().as_secs_f64() * 1e3;
 
@@ -143,23 +135,6 @@ pub fn run_snap(
         quality,
         fed_image: upscaled,
     })
-}
-
-/// The corner config to run on the fed image.
-///
-/// An upscaled snap is resampled here, before the corner detector sees it:
-/// interpolation correlates the noise of neighbouring pixels, so the white-noise
-/// covariance model — and the noise estimate behind it — would be wrong, and
-/// in upscaled-pixel units besides. `chess-corners` reports none for
-/// corners it locates in its own upscaled copy for the same reason; this does
-/// the same for ours.
-#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-fn corner_config_for_fed_image(chess_cfg: &DetectorConfig, upscale: u32) -> DetectorConfig {
-    if upscale > 1 {
-        chess_cfg.with_uncertainty(chess_corners::Uncertainty::Off)
-    } else {
-        *chess_cfg
-    }
 }
 
 fn upscale_snap(snap: GrayImage, upscale: u32) -> GrayImage {
@@ -282,57 +257,5 @@ fn extract_snap(
         Ok((view, (x0, 0)))
     } else {
         Ok((full.clone(), (0, 0)))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::dataset::ImageKind;
-    use calib_targets::detect::default_chess_config;
-
-    fn entry(upscale: u32) -> DatasetEntry {
-        DatasetEntry {
-            path: "testdata/small0.png".to_string(),
-            kind: ImageKind::Public,
-            note: String::new(),
-            upscale,
-            stitched: None,
-            dataset: "test".to_string(),
-            min_labelled: None,
-        }
-    }
-
-    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-    fn quality(upscale: u32) -> DetectionQuality {
-        use chess_corners::{NoiseLevel, Uncertainty};
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/small0.png");
-        let img = load_entry_image(&path).expect("public test image");
-        let outcome = run_snap(
-            &img,
-            &entry(upscale),
-            0,
-            &ChessboardParams::default(),
-            &default_chess_config().with_uncertainty(Uncertainty::Propagated {
-                noise: NoiseLevel::Estimate,
-            }),
-            Engine::Pipeline,
-        )
-        .expect("snap");
-        outcome.quality.expect("the board is detected")
-    }
-
-    /// With the covariance on, a snap the bench resamples itself still reports
-    /// no covariance and no noise level: both would describe interpolated
-    /// pixels.
-    #[test]
-    fn an_upscaled_snap_reports_no_covariance() {
-        let native = quality(1);
-        assert_eq!(native.covariance_coverage, 1.0);
-        assert!(native.noise_sigma.is_some());
-
-        let upscaled = quality(2);
-        assert_eq!(upscaled.covariance_coverage, 0.0);
-        assert_eq!(upscaled.noise_sigma, None);
     }
 }

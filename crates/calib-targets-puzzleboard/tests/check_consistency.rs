@@ -8,41 +8,15 @@
 //! detection algorithm is ported onto `detect_grid`. The puzzleboard
 //! library code itself is not modified — this is a test-only integration.
 
-use calib_targets::detect::default_chess_config;
-use calib_targets_chessboard::ChessCorner as TargetCorner;
+use calib_targets::detect::{default_chess_config, detect_corners, gray_view};
 use calib_targets_core::GrayImageView;
 use calib_targets_print::{PageSize, PrintableTargetDocument, PuzzleBoardTargetSpec, TargetSpec};
 use calib_targets_puzzleboard::{PuzzleBoardDetector, PuzzleBoardParams, PuzzleBoardSpec};
-use chess_corners::{CornerDescriptor, Detector as ChessDetector};
 use image::{ImageBuffer, Luma};
-use nalgebra::Point2;
 use projective_grid::{
     check_consistency, ConsistencyParams, ConsistencyRequest, CoordinateHypothesis, LatticeKind,
     PointFeature,
 };
-
-fn adapt(c: &CornerDescriptor) -> TargetCorner {
-    TargetCorner::new(
-        Point2::new(c.x, c.y),
-        // `axes` is `None` only when the upstream orientation fit is
-        // skipped; these fixtures always fit it.
-        c.axes
-            .map(|a| {
-                [
-                    calib_targets_core::AxisEstimate {
-                        angle: a[0].angle,
-                        fit_std_error: a[0].fit_std_error,
-                    },
-                    calib_targets_core::AxisEstimate {
-                        angle: a[1].angle,
-                        fit_std_error: a[1].fit_std_error,
-                    },
-                ]
-            })
-            .expect("orientation fit enabled"),
-        c.response,
-    )
-}
 
 fn render_png_to_gray_image(bundle_bytes: &[u8]) -> ImageBuffer<Luma<u8>, Vec<u8>> {
     let img = image::load_from_memory(bundle_bytes).expect("decode PNG");
@@ -74,10 +48,7 @@ fn puzzleboard_corners_pass_check_consistency_square_lattice() {
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
     // 2) Detect ChESS corners and feed into the puzzleboard detector.
-    let cfg = default_chess_config();
-    let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
-    let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
-    let corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
 
     let board_spec = PuzzleBoardSpec::with_origin(
         spec.rows,
