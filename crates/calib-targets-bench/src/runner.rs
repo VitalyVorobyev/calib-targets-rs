@@ -8,7 +8,6 @@ use calib_targets::chessboard::{
 };
 use calib_targets::detect::{gray_view, DetectorConfig};
 use calib_targets::DetectionQuality;
-use chess_corners::Uncertainty;
 use image::{imageops::FilterType, GenericImageView, GrayImage, ImageReader};
 use projective_grid::{
     detect_grid_all, DetectionParams, DetectionRequest, Evidence, GridDetection, LatticeKind,
@@ -154,9 +153,10 @@ pub fn run_snap(
 /// in upscaled-pixel units besides. `chess-corners` reports none for
 /// corners it locates in its own upscaled copy for the same reason; this does
 /// the same for ours.
+#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
 fn corner_config_for_fed_image(chess_cfg: &DetectorConfig, upscale: u32) -> DetectorConfig {
     if upscale > 1 {
-        chess_cfg.with_uncertainty(Uncertainty::Off)
+        chess_cfg.with_uncertainty(chess_corners::Uncertainty::Off)
     } else {
         *chess_cfg
     }
@@ -290,7 +290,6 @@ mod tests {
     use super::*;
     use crate::dataset::ImageKind;
     use calib_targets::detect::default_chess_config;
-    use chess_corners::NoiseLevel;
 
     fn entry(upscale: u32) -> DatasetEntry {
         DatasetEntry {
@@ -304,7 +303,9 @@ mod tests {
         }
     }
 
+    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
     fn quality(upscale: u32) -> DetectionQuality {
+        use chess_corners::{NoiseLevel, Uncertainty};
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/small0.png");
         let img = load_entry_image(&path).expect("public test image");
         let outcome = run_snap(

@@ -72,7 +72,7 @@ reports for the refined position — image noise propagated through the
 localizer plus the localizer's own systematic error
 ([chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html)).
 Every typed corner has the field; it is filled only when the ChESS config
-asks for it (`uncertainty: Propagated`, off by default — see
+asks for it (`uncertainty: Propagated`, off by default and deprecated — see
 [Corner uncertainty](uncertainty.md)). `sigma_max_px()` gives a single
 "worst-direction" σ in px;
 in Rust, `PositionCovariance::mahalanobis_sq` gates a residual against it

@@ -6,6 +6,8 @@
 //! is a fresh measurement with a covariance of its own. Under
 //! `Uncertainty::Off`, the default, no corner carries one.
 
+#![allow(deprecated, reason = "the whole file tests the position covariance")]
+
 use calib_targets_aruco::builtins;
 use calib_targets_charuco::{CharucoBoardSpec, CharucoDetector, CharucoParams, MarkerLayout};
 use calib_targets_core::{GrayImageView, PositionCovariance};

@@ -316,7 +316,8 @@ Every corner type (`LabeledCorner`, `ChessboardCorner`, `CharucoCorner`,
 `sigma_max_px()`). It is off by default; switch it on with
 `ChessConfig(uncertainty=Uncertainty.propagated())`, or
 `Uncertainty.propagated(noise_sigma=σ)` with a known sensor noise in gray
-levels.
+levels. It is deprecated and raises a `DeprecationWarning`: on real images it
+does not tell accurate corners from inaccurate ones.
 
 It is `None` when none was measured: the uncertainty is off (the default), an
 upscale stage is active without an image refiner, or the frame's noise estimate declined — typical of

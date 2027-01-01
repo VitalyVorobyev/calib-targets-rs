@@ -98,7 +98,6 @@ def _puzzleboard_params() -> ct.PuzzleBoardParams:
     params = ct.PuzzleBoardParams.for_board(
         ct.PuzzleBoardSpec(rows=10, cols=10, cell_size=12.0, origin_row=0, origin_col=0)
     )
-    params.chess.detection.nms_radius = 3
     return params
 
 

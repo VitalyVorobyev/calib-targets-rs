@@ -68,7 +68,7 @@ fn decode_strip_flat(period: PuzzlePolePeriod) -> Vec<(i32, i32)> {
         .expect("decode PNG")
         .to_luma8();
 
-    let cfg = default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     let descriptors = ChessDetector::new(cfg)
         .expect("build ChESS detector")
         .detect(&gray)

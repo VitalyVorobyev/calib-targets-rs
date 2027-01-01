@@ -166,6 +166,9 @@ class DetectionQuality:
     detector did not run the corner pass itself (``*_with_corners``) or the
     noise estimate declined; the σ statistics when no corner carries a
     covariance; the local statistics when no corner qualifies.
+
+    Every field but the two ``local_residual_*`` comes from the covariance and
+    is deprecated with :class:`Uncertainty`.
     """
 
     #: Image noise (gray levels, 1σ) the covariances were computed with.

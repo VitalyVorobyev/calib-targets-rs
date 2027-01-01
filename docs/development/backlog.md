@@ -272,32 +272,35 @@ constructor.
 ## <a id="b-29"></a>B-29 · Move to `chess-corners` 3.0: settings and the covariance go away
 **Sev P2 · Effort L · API semver (Rust/Python/TS), C ABI major**
 
-- **Problem.** `chess-corners` will deprecate the settings below in a 2.x release
-  and remove them in 3.0. Our wire format is its `DetectorConfig`, whose serde
-  rejects unknown keys, so a config saved today will not load after the move.
-  It keeps `threshold`, `upscale`, the presets, the refiner on or off with its
-  radius, `on_refiner_reject`, both orientation methods and, for now,
-  `min_cluster_size`.
+- **Problem.** `chess-corners` 3.0 removes what 2.4 deprecates, and so do we. Our
+  wire format is its `DetectorConfig`, whose serde rejects unknown keys, so a
+  config saved today will not load after the move. What stays: `threshold`,
+  `upscale`, the presets, the refiner on or off with its radius,
+  `on_refiner_reject` and both orientation methods.
 
-| Going away | Exposed here |
+| Goes | Exposed here |
 |---|---|
-| Radon detector, both presets, all settings (planned) | WASM `RadonConfig`, `PeakFitMode` and the `radon` strategy; the config schemas; `redetect_params` handles a Radon front end. Python rejects it, C has no field for it. |
+| Radon detector, both presets, all settings | WASM `RadonConfig`, `PeakFitMode` and the `radon` strategy; the config schemas; `redetect_params` handles a Radon front end. Python rejects it, C has no field for it. |
 | `ChessRing::Broad` | C `ct_chess_params_t.use_radius10`; Python and WASM `ChessRing`; schemas |
-| `nms_radius` | C `ct_chess_params_t.nms_radius`; Python and WASM `DetectionParams`; schemas. The PuzzleBoard tests set 3. |
+| `nms_radius`, `min_cluster_size` | C `ct_chess_params_t`; Python and WASM `DetectionParams`; schemas |
 | `merge_radius` | C `ct_coarse_to_fine_params_t.merge_radius`; Python and WASM `ChessConfig`; schemas |
 | Pyramid level count, `min_size`, `refinement_radius` | C `ct_pyramid_params_t` and `ct_coarse_to_fine_params_t.refinement_radius`; Python `MultiscaleConfig`; WASM `MultiscaleConfig`; schemas; rustdoc of the params' `chess` field |
 | Saddle point `max_offset`, `det_margin`, `min_abs_det` | C `ct_saddle_point_config_t`; Python and WASM `SaddlePointConfig`; schemas |
 | `center_of_mass.radius` | C `ct_center_of_mass_config_t`; Python and WASM `CenterOfMassConfig`; schemas |
-| Position covariance (`uncertainty`, noise level) | Rust: the `Uncertainty` / `NoiseLevel` re-exports, `PositionCovariance` on `ChessCorner` and `LabeledCorner`, the σ and σ̂₀² fields of `DetectionQuality`, the noise level of ChArUco re-detection. C: `ct_chess_config_t.noise_sigma` / `uncertainty`, `position_covariance` on the corner structs, `ct_detection_quality_t`. Python `Uncertainty` and result fields; WASM types; schemas; the studio's and demo's ellipse layers; the accuracy suite's σ̂₀² columns and bounds; the book's uncertainty chapter. |
+| Position covariance (`uncertainty`, noise level) | Rust: the `Uncertainty` / `NoiseLevel` re-exports, `PositionCovariance` on `ChessCorner` and `LabeledCorner`, the σ and σ̂₀² fields of `DetectionQuality`, the noise level of ChArUco re-detection. C: `ct_chess_config_t.noise_sigma` / `uncertainty`, `position_covariance` on the corner structs, `ct_detection_quality_t`. Python `Uncertainty` and result fields; WASM types; schemas; the studio's and demo's ellipse layers; the accuracy suite's σ̂₀² columns and bounds; the book's uncertainty chapter and its links to the `chess-corners` one. |
 
+- **Done.** All of it is deprecated on our surfaces. Our code sets none of the
+  constants, with one exception (step 2). `git grep "allow(deprecated"` lists what
+  the move has to touch in Rust.
 - **Fix.**
-  1. At the deprecating 2.x: stop setting these in our code, tests, examples and
-     docs, and deprecate our own names for them.
-  2. Before 3.0, decide what a saved config with a removed key does: a clear
+  1. Before 3.0, decide what a saved config with a removed key does: a clear
      error naming the key, as Python gives for the keys moved in 2.0, rather than
      serde's "unknown field". `ChessConfigInput` is the one place that reads it.
+  2. `redetect_params` of ChArUco sets `min_cluster_size = 1`. The constant 2 can
+     find a slightly different corner set, so the move takes the label-moving gate.
   3. At 3.0: remove the fields from `ChessConfigInput`, the bindings, the schemas
-     and the studio and demo forms; write the migration guide.
+     and the studio and demo forms, and Python's `_FUTURE_CONSTANTS`; write the
+     migration guide.
   4. C: every row but Radon removes a struct field, so do them in one major ABI
      bump.
   5. The photometric refiner fills `position_covariance` from its own fit

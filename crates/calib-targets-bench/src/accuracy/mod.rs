@@ -49,7 +49,6 @@ pub mod render;
 use std::fmt::Write as _;
 
 use calib_targets::detect::DetectorConfig;
-use chess_corners::{NoiseLevel, Uncertainty};
 use serde::{Deserialize, Serialize};
 
 use blur::{BlurScore, BlurSummary, PsfRow, PsfSummary};
@@ -93,7 +92,9 @@ impl Refiner {
 
     /// The workspace default `cfg` with this refiner and the covariance
     /// switched on.
+    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
     pub fn apply(self, cfg: DetectorConfig) -> DetectorConfig {
+        use chess_corners::{NoiseLevel, Uncertainty};
         let cfg = cfg.with_uncertainty(Uncertainty::Propagated {
             noise: NoiseLevel::Estimate,
         });

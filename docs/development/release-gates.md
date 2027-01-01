@@ -36,7 +36,8 @@ cargo run -p calib-targets-bench --release --bin bench -- check --dataset public
 cargo run -p calib-targets-bench --release --bin bench -- check --dataset private
 
 # Private dataset test gates (slow, ignored by default). ChArUco's suites read
-# self-consistency wrong-ids through the opt-in diagnostics channel.
+# self-consistency wrong-ids through the opt-in diagnostics channel. Set
+# CALIB_CHESSBOARD_PRIVATE_DATASET to the directory of the chessboard dataset.
 cargo test -p calib-targets-chessboard --release -- --ignored
 cargo test -p calib-targets-charuco --release --features diagnostics -- --ignored
 cargo test -p calib-targets-puzzleboard --release -- --ignored

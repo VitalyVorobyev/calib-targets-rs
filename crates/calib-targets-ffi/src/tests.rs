@@ -237,6 +237,7 @@ fn shared_chess_config_rejects_invalid_upscale_factor() {
 }
 
 #[test]
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 fn shared_chess_config_zero_initialised_uncertainty_is_the_default() {
     // A C caller that `memset`s the uncertainty fields gets the workspace
     // default: no covariance.
@@ -247,6 +248,7 @@ fn shared_chess_config_zero_initialised_uncertainty_is_the_default() {
 }
 
 #[test]
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 fn shared_chess_config_converts_uncertainty_settings() {
     use chess_corners::{NoiseLevel, Uncertainty};
 

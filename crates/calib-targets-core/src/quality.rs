@@ -74,6 +74,11 @@ pub const MIN_LOCAL_NEIGHBOURS: usize = 6;
 /// to compare frames taken with the same setup, not as a pass/fail test —
 /// nothing in the detector gates on it.
 ///
+/// # Deprecated with the covariance
+///
+/// Every field but the two `local_residual_*` comes from the corners'
+/// covariance and goes with it: see [`Uncertainty`](crate::Uncertainty).
+///
 /// # Construction
 ///
 /// Every detection result measures its own corners when it is built, so the

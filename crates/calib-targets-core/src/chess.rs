@@ -4,9 +4,9 @@
 //! API legitimately exposes: [`DetectorConfig`], the high-level ChESS config
 //! object callers construct, and the types of the top-level fields callers
 //! routinely set on it — [`OrientationMethod`], [`ImageRefiner`] (the
-//! saddle-point refiner) with [`OnRefinerReject`], and [`Uncertainty`] /
-//! [`NoiseLevel`] (the opt-in position covariance). They are part of
-//! `DetectorConfig`'s shape, so naming them adds no contract.
+//! saddle-point refiner) with [`OnRefinerReject`], and the deprecated
+//! [`Uncertainty`] / [`NoiseLevel`] (the opt-in position covariance). They are
+//! part of `DetectorConfig`'s shape, so naming them adds no contract.
 //!
 //! Advanced ChESS tuning types (`ChessConfig`, `RadonConfig`,
 //! `SaddlePointConfig`, …) are intentionally *not* re-exported here —
@@ -26,14 +26,12 @@
 //! image as supplied so the library no longer conflates preprocessing
 //! with detection.
 
-use chess_corners::{
-    DetectionParams, DetectionStrategy, MultiscaleConfig, SaddlePointConfig, UpscaleConfig,
-};
+use chess_corners::{DetectionStrategy, MultiscaleConfig, SaddlePointConfig, UpscaleConfig};
 use serde::{Deserialize, Deserializer};
 
-pub use chess_corners::{
-    DetectorConfig, ImageRefiner, NoiseLevel, OnRefinerReject, OrientationMethod, Uncertainty,
-};
+pub use chess_corners::{DetectorConfig, ImageRefiner, OnRefinerReject, OrientationMethod};
+#[allow(deprecated, reason = "callers still get the warning")]
+pub use chess_corners::{NoiseLevel, Uncertainty};
 
 /// The workspace's ChESS acceptance threshold.
 ///
@@ -89,14 +87,9 @@ const WORKSPACE_SADDLE_POINT_RADIUS: i32 = 2;
 ///
 /// Every other field has its [`DetectorConfig::chess`] value — including the
 /// position-uncertainty tier, which is `Uncertainty::Off`: corners carry no
-/// position covariance. Select `Uncertainty::Propagated` to get one (it costs
-/// a per-image noise estimate plus a few percent of the corner pass); corner
-/// positions do not depend on the tier. The covariance is a report:
-/// - weighting a calibration by it has not been shown to help;
-/// - on real images dropping the corners with the largest σ did not lower the
-///   held-out error either;
-/// - its absolute scale is fitted on one camera, so compare it across frames
-///   of one setup rather than across setups.
+/// position covariance. The covariance is deprecated, because it does not tell
+/// accurate corners from inaccurate ones on real images; to weight corners, use
+/// one constant for all of them.
 ///
 /// This is the default value of the `chess` field carried by the
 /// compound-target params structs — `CharucoParams`, `PuzzleBoardParams`, and
@@ -132,12 +125,13 @@ pub fn default_chess_config() -> DetectorConfig {
 ///
 /// Workspace-internal; not part of the semver contract.
 #[doc(hidden)]
+#[allow(deprecated, reason = "reads every key `DetectorConfig` has")]
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ChessConfigInput {
     strategy: DetectionStrategy,
     threshold: f32,
-    detection: DetectionParams,
+    detection: chess_corners::DetectionParams,
     multiscale: MultiscaleConfig,
     upscale: UpscaleConfig,
     refiner: Option<ImageRefiner>,
@@ -146,6 +140,7 @@ pub struct ChessConfigInput {
     uncertainty: Uncertainty,
 }
 
+#[allow(deprecated, reason = "reads every key `DetectorConfig` has")]
 impl Default for ChessConfigInput {
     fn default() -> Self {
         let base = DetectorConfig::chess();
@@ -163,6 +158,7 @@ impl Default for ChessConfigInput {
     }
 }
 
+#[allow(deprecated, reason = "reads every key `DetectorConfig` has")]
 impl From<ChessConfigInput> for DetectorConfig {
     fn from(input: ChessConfigInput) -> Self {
         let mut cfg = DetectorConfig::chess();
@@ -188,7 +184,8 @@ impl ChessConfigInput {
     }
 }
 
-/// The schema of [`DetectorConfig`] with this type's default for `refiner`.
+/// The schema of [`DetectorConfig`] with this type's default for every key:
+/// what an omitted key reads as, not what `DetectorConfig::default()` holds.
 #[cfg(feature = "schemars")]
 impl schemars::JsonSchema for ChessConfigInput {
     fn schema_name() -> std::borrow::Cow<'static, str> {
@@ -200,20 +197,29 @@ impl schemars::JsonSchema for ChessConfigInput {
         schema.insert(
             "description".to_owned(),
             "ChESS corner detector configuration. An omitted key has the value of the \
-             single-scale ChESS preset; in particular an omitted `refiner` is none."
+             single-scale ChESS preset; in particular an omitted `refiner` is none. A key \
+             marked deprecated goes away with chess-corners 3.0."
                 .into(),
         );
-        let refiner = schema
-            .pointer_mut("/properties/refiner")
+        let properties = schema
+            .get_mut("properties")
             .and_then(serde_json::Value::as_object_mut)
-            .expect("DetectorConfig has a `refiner` property");
-        refiner.insert("default".to_owned(), serde_json::Value::Null);
-        refiner.insert(
-            "description".to_owned(),
+            .expect("DetectorConfig is an object");
+        let omitted = serde_json::to_value(DetectorConfig::from(Self::default()))
+            .expect("a config serializes");
+        for (key, property) in properties.iter_mut() {
+            property["default"] = omitted[key].clone();
+        }
+        // Upstream's text names its own default.
+        properties["threshold"]["description"] =
+            "Detector acceptance threshold (`>= 0`). ChESS reads it as an absolute floor on \
+             its raw response; raise it against texture, lower it for faint corners. Radon \
+             reads it as a fraction in `[0.0, 1.0]` of the strongest response in the image."
+                .into();
+        properties["refiner"]["description"] =
             "Image-refinement stage, or `null` (the default) to keep the detector's own \
              subpixel localizer: ChESS's center of mass, Radon's peak fit."
-                .into(),
-        );
+                .into();
         schema
     }
 }
@@ -239,6 +245,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated, reason = "reads every key `DetectorConfig` has")]
     fn config_input_reads_every_upstream_key() {
         // Every value differs from the preset's, so a key `ChessConfigInput`
         // did not carry over would show; one it did not know would be an error.
@@ -268,6 +275,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated, reason = "compares every `DetectorConfig` field")]
     fn default_chess_config_overrides_threshold() {
         // Workspace default deliberately overrides the upstream contract
         // (`threshold = 0.0`, "every strictly-positive response is a corner")

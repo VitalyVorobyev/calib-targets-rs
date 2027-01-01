@@ -55,6 +55,7 @@ pub fn detect_corner_frame(image: &GrayImageView<'_>, cfg: &DetectorConfig) -> C
         .collect();
     CornerFrame {
         corners,
+        #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
         noise_sigma: detector.last_noise_sigma(),
     }
 }
@@ -104,8 +105,9 @@ fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
             ]
         },
     );
-    ChessCorner::new(Point2::new(c.x, c.y), axes, c.response)
-        .with_position_covariance(c.position_covariance.map(PositionCovariance::from))
+    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
+    let covariance = c.position_covariance.map(PositionCovariance::from);
+    ChessCorner::new(Point2::new(c.x, c.y), axes, c.response).with_position_covariance(covariance)
 }
 
 /// Canonical 2D corner consumed by the chessboard detector.

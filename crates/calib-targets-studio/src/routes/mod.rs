@@ -16,9 +16,7 @@ use axum::Router;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 
-use calib_targets::detect::{
-    default_chess_config, DetectorConfig, NoiseLevel, OrientationMethod, Uncertainty,
-};
+use calib_targets::detect::{default_chess_config, DetectorConfig, OrientationMethod};
 
 use crate::state::StudioState;
 
@@ -29,7 +27,9 @@ pub type AppState = Arc<StudioState>;
 /// requested axis-fit method and the position covariance switched on, so the
 /// viewer can draw uncertainty ellipses and report the detection quality (the
 /// library default reports no covariance). Positions do not depend on it.
+#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
 pub(crate) fn studio_chess_config(orientation_method: OrientationMethod) -> DetectorConfig {
+    use calib_targets::detect::{NoiseLevel, Uncertainty};
     let mut chess_cfg = default_chess_config().with_uncertainty(Uncertainty::Propagated {
         noise: NoiseLevel::Estimate,
     });
