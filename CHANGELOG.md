@@ -9,6 +9,35 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+## 0.19.1 — 2027-01-01
+
+Moves to `chess-corners` 2.4. Detection results of the default configuration are
+unchanged, bit for bit. Every setting still works, but those that `chess-corners`
+3.0 removes are now deprecated. The C ABI stays at 6.0.5.
+
+### Changed
+
+- With the opt-in `DiskFit` orientation detections change, because it now runs on
+  every corner and its axes differ. Corners are gained and lost, mostly on
+  PuzzleBoards, and a difficult image can change between found and not found.
+
+### Deprecated
+
+- **Corner settings that become constants in `chess-corners` 3.0.** Remove them from
+  your config; the value in brackets is the one that stays: `nms_radius` (2),
+  `min_cluster_size` (2), `merge_radius` (3), the pyramid's `levels` (2), `min_size`
+  (128) and `refinement_radius` (3), the saddle point's `max_offset` (1.5),
+  `det_margin` (0.001) and `min_abs_det` (0.0001), `center_of_mass.radius` (2), and
+  `ring` (`canonical`; `use_radius10` in C).
+- **The Radon detector and the position covariance** (`uncertainty`, `noise_sigma`),
+  which `chess-corners` 3.0 removes. To weight corners, use one constant for all of
+  them: on real images the covariance does not tell accurate corners from inaccurate
+  ones.
+- Rust warns where you use a deprecated name. Python raises a `DeprecationWarning`
+  when you set another value than the one that stays, or switch the covariance on;
+  `MultiscaleConfig.pyramid()` has 3 levels, so write `pyramid(levels=2)`.
+  TypeScript, the JSON Schemas and the C header carry the mark.
+
 ## 0.19.0 — 2026-12-31
 
 The saddle-point refiner now places the corners of every target by default.

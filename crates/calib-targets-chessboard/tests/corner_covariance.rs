@@ -7,6 +7,8 @@
 //! the noise level it used, and that labelled corners carry the covariance of
 //! the corner they came from.
 
+#![allow(deprecated, reason = "the whole file tests the position covariance")]
+
 use std::path::PathBuf;
 
 use calib_targets::detect::{default_chess_config, gray_view};

@@ -2,6 +2,7 @@
   "$defs": {
     "CenterOfMassConfig": {
       "additionalProperties": false,
+      "deprecated": true,
       "description": "Configuration for the `CenterOfMassRefiner`.\n\nControls the size of the weighted-centroid window. The centroid is\ncomputed over a `(2·radius+1)²` patch on the ChESS response map\ncentered at the rounded seed position.",
       "properties": {
         "radius": {
@@ -126,13 +127,14 @@
     },
     "ChessConfig": {
       "additionalProperties": false,
-      "description": "Configuration for the ChESS detector branch of `DetectionStrategy`.\n\nCarries the detector ring choice and the tuning of ChESS's own subpixel\nlocalizer. The shared NMS / clustering thresholds\n(`DetectionParams`), multiscale, upscale and the optional image\nrefiner (`DetectorConfig::refiner`) live at the top level of\n`DetectorConfig` and apply to both strategies. Descriptors\nalways sample at the detector ring radius.\n\n# Common knobs\n\n- `ring` — choose the detector kernel radius.\n- `center_of_mass` — tune the subpixel\n  localizer.\n- `on_refiner_reject` — give the\n  corners an image refiner rejects or does not converge on their\n  center-of-mass position.",
+      "description": "Configuration for the ChESS detector branch of `DetectionStrategy`.\n\nIts setting is `on_refiner_reject`, which\ncan give the corners an image refiner rejects or does not converge on their\ncenter-of-mass position. The other two become constants in 3.0.",
       "properties": {
         "center_of_mass": {
           "$ref": "#/$defs/CenterOfMassConfig",
           "default": {
             "radius": 2
           },
+          "deprecated": true,
           "description": "ChESS's subpixel localizer: the response-weighted center of mass of\nthe response map around each integer peak. It gives every corner its\nfinal position unless an image refiner\n(`DetectorConfig::refiner`) is set;\nthe image refiner then starts from the integer peak instead."
         },
         "on_refiner_reject": {
@@ -142,12 +144,14 @@
         "ring": {
           "$ref": "#/$defs/ChessRing",
           "default": "canonical",
+          "deprecated": true,
           "description": "Detector ring radius. `Canonical` selects the paper's `r=5`,\n`Broad` selects `r=10`. Descriptors sample at this same radius."
         }
       },
       "type": "object"
     },
     "ChessRing": {
+      "deprecated": true,
       "description": "ChESS sampling ring radius. Selects the `r=5` (canonical) or `r=10`\n(broad) ring used by the dense response kernel.",
       "enum": [
         "canonical",
@@ -373,6 +377,7 @@
     },
     "DetectionParams": {
       "additionalProperties": false,
+      "deprecated": true,
       "description": "Shared non-maximum-suppression and peak-clustering thresholds.\n\nThese two knobs have identical meaning for the ChESS and Radon\ndetectors, so they live once at the `DetectorConfig` level rather\nthan being duplicated inside each strategy config. Both are expressed\nin the detector's working-resolution pixels (for Radon, that is after\n`image_upsample`). Tune them through\n`DetectorConfig::with_detection`.\n\nThe defaults match the ChESS presets; the Radon presets raise\n`nms_radius` to `4` to suit the wider Radon response peak.",
       "properties": {
         "min_cluster_size": {
@@ -411,6 +416,7 @@
         },
         {
           "additionalProperties": false,
+          "deprecated": true,
           "description": "Whole-image Radon (Duda-Frese) detection.",
           "properties": {
             "radon": {
@@ -426,7 +432,7 @@
     },
     "DetectorConfig": {
       "additionalProperties": false,
-      "description": "ChESS corner detector configuration. An omitted key has the value of the single-scale ChESS preset; in particular an omitted `refiner` is none.",
+      "description": "ChESS corner detector configuration. An omitted key has the value of the single-scale ChESS preset; in particular an omitted `refiner` is none. A key marked deprecated goes away with chess-corners 3.0.",
       "properties": {
         "detection": {
           "$ref": "#/$defs/DetectionParams",
@@ -434,10 +440,12 @@
             "min_cluster_size": 2,
             "nms_radius": 2
           },
+          "deprecated": true,
           "description": "Shared non-maximum-suppression and peak-clustering thresholds.\nHonoured by both strategies. See `DetectionParams`."
         },
         "merge_radius": {
           "default": 3.0,
+          "deprecated": true,
           "description": "Advanced tuning. Merge radius for cross-level and cross-seed\nduplicate suppression, in pixels of the input image, also under\n`upscale` (`>= 0`, default `3.0`). Any two final positions within this\nradius are merged into one corner: increase if you see duplicates of\nthe same physical corner, decrease if distinct corners get merged.\nBoards with squares of about 3 px need a radius of half a square.\n`0` turns merging off.",
           "format": "float",
           "minimum": 0.0,
@@ -447,7 +455,7 @@
         "multiscale": {
           "$ref": "#/$defs/MultiscaleConfig",
           "default": "single_scale",
-          "description": "Coarse-to-fine multiscale configuration. `SingleScale` skips\nthe pyramid entirely; `Pyramid` detects seeds on a coarse level and\nrefines them into the base image. Honoured by both strategies."
+          "description": "Coarse-to-fine multiscale configuration. `SingleScale` skips\nthe pyramid entirely; `Pyramid` detects seeds on a coarse level and\nrefines them into the base image. For a pyramid start from\n`fast`. Honoured by both strategies."
         },
         "orientation_method": {
           "anyOf": [
@@ -487,7 +495,7 @@
         },
         "threshold": {
           "default": 30.0,
-          "description": "Detector acceptance threshold (`>= 0`).\n\nChESS reads it as an absolute floor on the raw response\n`R = SR − DR − 16·MR`: a candidate is kept when `R` exceeds it.\nUseful floors run roughly `30..=300` depending on image contrast;\nthe default is `30`, which suppresses texture noise while keeping\nwell-formed corners.\nRadon reads it as a fraction in `[0.0, 1.0]` of the per-frame\nmaximum response, because Radon's `(max − min)²` score scales\nwith image size and has no portable absolute scale. On the\ncoarse-to-fine path the maximum is that of the strongest corner\nfound across the refinement windows.",
+          "description": "Detector acceptance threshold (`>= 0`). ChESS reads it as an absolute floor on its raw response; raise it against texture, lower it for faint corners. Radon reads it as a fraction in `[0.0, 1.0]` of the strongest response in the image.",
           "format": "float",
           "minimum": 0.0,
           "type": "number"
@@ -495,6 +503,7 @@
         "uncertainty": {
           "$ref": "#/$defs/Uncertainty",
           "default": "off",
+          "deprecated": true,
           "description": "Which position uncertainty each corner reports in\n`position_covariance`,\nand the image noise level that expresses it in px². See\n`Uncertainty`; `Uncertainty::Off` (the default) reports none and\nmakes no noise estimate."
         },
         "upscale": {
@@ -602,7 +611,7 @@
       "type": "string"
     },
     "MultiscaleConfig": {
-      "description": "Coarse-to-fine multiscale configuration.\n\nJSON shape mirrors `UpscaleConfig`:\n\n- `\"single_scale\"` — run the detector once on the full image.\n- `{ \"pyramid\": { \"levels\": 3, \"min_size\": 128, \"refinement_radius\": 3 } }`\n  — build an image pyramid, detect seeds on the coarsest level, and\n  refine each seed into the base image. Honoured by both ChESS and\n  Radon strategies.",
+      "description": "Coarse-to-fine multiscale configuration.\n\nJSON shape mirrors `UpscaleConfig`:\n\n- `\"single_scale\"` — run the detector once on the full image.\n- `{ \"pyramid\": { \"levels\": 3, \"min_size\": 128, \"refinement_radius\": 3 } }`\n  — build an image pyramid, detect seeds on the coarsest level, and\n  refine each seed into the base image.\n\nThe three numbers become constants in 3.0. To search a pyramid, start from\n`DetectorConfig::fast`.",
       "oneOf": [
         {
           "const": "single_scale",
@@ -617,6 +626,7 @@
               "additionalProperties": false,
               "properties": {
                 "levels": {
+                  "deprecated": false,
                   "description": "Number of pyramid levels (integer `>= 1`, at most 255). Level 0\nis the base image; each subsequent level is a 2× box-filter\ndownsample.",
                   "format": "uint8",
                   "maximum": 255,
@@ -624,6 +634,7 @@
                   "type": "integer"
                 },
                 "min_size": {
+                  "deprecated": false,
                   "description": "Minimum short-edge length of a pyramid level, in pixels. The\npyramid stops once the next level would fall below this size.\nAn image with no room for a second level is detected at full\nresolution, as under `SingleScale`.",
                   "format": "uint",
                   "minimum": 0,
@@ -631,6 +642,7 @@
                   "x-unit": "px"
                 },
                 "refinement_radius": {
+                  "deprecated": false,
                   "description": "ROI half-radius at the coarse level used to refine each seed\ninto the base image, in coarse-level pixels (integer `>= 0`).\nSmall values are raised to keep a few base-image pixels of search\naround the seed.",
                   "format": "uint32",
                   "minimum": 0,
@@ -654,6 +666,7 @@
       ]
     },
     "NoiseLevel": {
+      "deprecated": true,
       "description": "The image noise level that turns a propagated position covariance into\npx² (see `Uncertainty::Propagated`).\n\nIn JSON: `\"estimate\"` or `{\"known\": 1.2}`.",
       "oneOf": [
         {
@@ -693,14 +706,14 @@
         },
         {
           "const": "keep_center_of_mass",
-          "description": "Give the corner its ChESS center-of-mass position (with that\nlocalizer's position covariance); a corner the center of mass cannot\nlocalize either is treated as under `Drop`. The corners the image\nrefiner converges on are unchanged, so a single-scale detection\nreturns the `Drop` corners, with the non-converged ones moved to their\ncenter-of-mass position, plus the rejected corners the center of mass\nlocalizes. Under a pyramid the\ncoarse seeds follow the same rule, so a moved or kept coarse seed\nalso moves or adds the base-level window the image refiner then\nlocalizes corners in.",
+          "description": "Give the corner its ChESS center-of-mass position (with that\nlocalizer's position covariance); a corner the center of mass cannot\nlocalize either is treated as under `Drop`. The corners the image\nrefiner converges on are unchanged, so a detection returns the `Drop`\ncorners, with the non-converged ones moved to their center-of-mass\nposition, plus the rejected corners the center of mass localizes.\n\nThe refiner then filters nothing: image noise and texture above\n`DetectorConfig::threshold` stay,\nas they do without an image refiner, and nothing in the output marks\nthem. On a noisy image raise the threshold; `Drop` removes only some\nof them.",
           "type": "string"
         }
       ],
       "type": "string"
     },
     "OrientationMethod": {
-      "description": "Method used to fit the two grid axes at a detected corner.\n\n`RingFit` is the default. `DiskFit` samples a larger\nlocal support region and is intended for corners with strong\nprojective skew (axis separation far from 90°).\n\nAll variants emit `axes[0]` and `axes[1]` under the same canonical\nconvention documented on `CornerDescriptor`:\n`axes[0].angle ∈ [0, π)`, `axes[1].angle ∈ (axes[0].angle,\naxes[0].angle + π)`, and the CCW arc `(axes[0], axes[1])` is a *dark*\nsector of the corner. Downstream consumers can therefore compare\n`axes[0]` slot parity between corners regardless of which method\nproduced them.",
+      "description": "Method used to fit the two grid axes at a detected corner.\n\n`RingFit` is the default. `DiskFit` reads every pixel\naround the corner instead of 16 samples; it is more accurate and costs\nmore time.\n\nAll variants emit `axes[0]` and `axes[1]` under the same canonical\nconvention documented on `CornerDescriptor`:\n`axes[0].angle ∈ [0, π)`, `axes[1].angle ∈ (axes[0].angle,\naxes[0].angle + π)`, and the CCW arc `(axes[0], axes[1])` is a *dark*\nsector of the corner. Downstream consumers can therefore compare\n`axes[0]` slot parity between corners regardless of which method\nproduced them.",
       "enum": [
         "ring_fit",
         "disk_fit"
@@ -708,18 +721,19 @@
       "oneOf": [
         {
           "const": "ring_fit",
-          "description": "Fit the parametric two-axis chessboard intensity model\n`I(φ) = μ + A·tanh(β·sin(φ−θ₁))·tanh(β·sin(φ−θ₂))` to 16\nring samples via Gauss-Newton seeded from the 2nd-harmonic\norientation. Suspicious local minima are retried from a small\ndeterministic seed grid over the same 16 samples. When a\nradius-10 detector ring is used and the fit still looks\nsuspicious, the canonical radius-5 ring is sampled as a cheap\nsafety check and used when it produces a valid contrast/residual\nfit. Each axis reports the residual-scaled least-squares standard\nerror of this fit (`AxisEstimate::fit_std_error`).\n\nThis is the **default** method. Suitable for the full range of\nstandard chessboard images.",
+          "description": "Fit the parametric two-axis chessboard intensity model\n`I(φ) = μ + A·tanh(β·sin(φ−θ₁))·tanh(β·sin(φ−θ₂))` to 16\nring samples via Gauss-Newton seeded from the 2nd-harmonic\norientation. Suspicious local minima are retried from a small\ndeterministic seed grid over the same 16 samples. When a\nradius-10 detector ring is used and the fit still looks\nsuspicious, the canonical radius-5 ring is sampled as a cheap\nsafety check and used when it produces a valid contrast/residual\nfit. Each axis reports the residual-scaled least-squares standard\nerror of this fit (`AxisEstimate::fit_std_error`).\n\nThis is the **default** method: fast, and accurate enough to find a\nboard. Overexposed squares turn its axes by about 3°.",
           "type": "string"
         },
         {
           "const": "disk_fit",
-          "description": "Full-disk crossing-line estimator. Samples all image pixels in a\ndisk around the corner center and fits two possibly non-orthogonal\naxes from the resulting gradient field. When local evidence is\nweak or the ring fit already indicates a clean orthogonal corner,\nfalls back to `RingFit` output transparently.\n\nUse this when standard chessboards are imaged under strong\nprojective warp (axis separation far from 90°). It has higher\nper-corner cost than `RingFit`; the lazy gate keeps the full disk\nfit off clean orthogonal corners.\n\n`describe_corners`, and so the detector, runs it on at most 80\ncorners per image. When there are more, the 80 with the highest\nresponse get it and the others get `RingFit`.\n\nOutput axes use the same canonical convention as `RingFit`\n— see the type-level doc comment above and\n`CornerDescriptor`. When the disk fit is used, each axis\nreports its residual-scaled least-squares standard error over the\ndisk pixels; a ring-fit fallback reports the ring fit's, at least\n10° when the two fits disagree.",
+          "description": "Fit a model of the blurred corner to every pixel within 5.5 px, and\nwithin 8 px where the disk stays clear of the neighbouring corners.\n\nThe model covers what moves the edges of a real corner: clipped\n(overexposed) pixels, squares that print or expose larger or smaller\nthan drawn, unknown blur, and axes far from 90° apart. On such images\n`RingFit` is off by a few degrees. Use this method when the\naxis angles matter; it costs several times more per corner.\nOn squares below about 15 px with strong blur the disk reaches the\nneighbouring corners, and `RingFit` leaves fewer axes far off.\n\nOutput axes use the same canonical convention as `RingFit`\n— see the type-level doc comment above and\n`CornerDescriptor`. Each axis reports the residual-scaled\nleast-squares standard error over the disk pixels, which is 3 to 5\ntimes smaller than that of `RingFit`\n(`AxisEstimate::fit_std_error` gives gates for both).",
           "type": "string"
         }
       ],
       "type": "string"
     },
     "PeakFitMode": {
+      "deprecated": true,
       "description": "Subpixel peak-fitting mode.",
       "enum": [
         "parabolic",
@@ -741,6 +755,7 @@
     },
     "RadonConfig": {
       "additionalProperties": false,
+      "deprecated": true,
       "description": "Configuration for the whole-image Radon detector branch of\n`DetectionStrategy`.\n\nAll radii and counts are in **working-resolution** pixels (i.e.\nafter `image_upsample`). The shared NMS / clustering thresholds\n(`DetectionParams`), multiscale, and upscale live at the top level\nof `DetectorConfig` and apply to both strategies.\n\n# Common knobs\n\n- `image_upsample` — `2` (the default)\n  reproduces the paper's 2× supersampled detection; `1` is faster but\n  less accurate on low-resolution inputs.\n\n# Advanced tuning\n\nThe remaining fields control low-level detection behaviour. The\ndefaults reproduce the paper's recommended settings and work well\nfor typical camera images. Adjust them only when you have a specific\nreason (e.g. a non-standard image resolution or SNR budget).",
       "properties": {
         "image_upsample": {
@@ -781,6 +796,7 @@
       "properties": {
         "det_margin": {
           "default": 0.001,
+          "deprecated": true,
           "description": "Margin on the Hessian determinant of the fitted quadratic\n(unitless, `>= 0`): a saddle is confirmed only when\n`det(H) < -det_margin`. Increase to require a sharper saddle.\n\nAdvanced tuning.",
           "format": "float",
           "minimum": 0.0,
@@ -788,6 +804,7 @@
         },
         "max_offset": {
           "default": 1.5,
+          "deprecated": true,
           "description": "Maximum displacement from the seed to the fitted stationary point,\nin pixels (`>= 0`); refinements that move farther are rejected.\nThe effective bound is also capped at `radius + 0.5`.\n\nAdvanced tuning.",
           "format": "float",
           "minimum": 0.0,
@@ -796,6 +813,7 @@
         },
         "min_abs_det": {
           "default": 0.0001,
+          "deprecated": true,
           "description": "Minimum absolute value of `det(H)` (unitless, `>= 0`). Rejects\nnear-flat surfaces whose determinant is too close to zero to be\nmeaningful.\n\nAdvanced tuning.",
           "format": "float",
           "minimum": 0.0,
@@ -803,7 +821,7 @@
         },
         "radius": {
           "default": 2,
-          "description": "Half-size of the image patch used for the surface fit, in image\npixels (integer in `1..=255`; the patch is `(2·radius+1)²`). Default\n`2` (5×5 patch).\n\nAdvanced tuning.",
+          "description": "Half-size of the image patch used for the surface fit, in image\npixels (integer in `1..=255`; the patch is `(2·radius+1)²`). Default\n`2` (5×5 patch). Use `1` on sharp ChArUco boards with squares below\nabout 18 px, whose markers lie inside a larger patch.\n\nAdvanced tuning.",
           "format": "int32",
           "maximum": 255,
           "minimum": 1,
@@ -895,7 +913,8 @@
       "type": "object"
     },
     "Uncertainty": {
-      "description": "Which position uncertainty each corner reports in\n`position_covariance`.\n\nDetector-independent: it applies to every localizer (the ChESS\nrefiners and the Radon peak fit) the same way. Corner positions are the\nsame under every variant.\n\nIn JSON: `\"off\"`, `{\"propagated\": {\"noise\": \"estimate\"}}` or\n`{\"propagated\": {\"noise\": {\"known\": 1.2}}}`.",
+      "deprecated": true,
+      "description": "Which position uncertainty each corner reports in\n`position_covariance`.\n\nDetector-independent: it applies to every localizer (the ChESS\nrefiners and the Radon peak fit) the same way. Corner positions are the\nsame under every variant.\n\nThe constant that replaces the covariance is the localization error alone.\nReprojection residuals are larger, because they also hold target, lens and\nper-view error; take their scale from the residual RMS of your own fit.\n\nIn JSON: `\"off\"`, `{\"propagated\": {\"noise\": \"estimate\"}}` or\n`{\"propagated\": {\"noise\": {\"known\": 1.2}}}`.",
       "oneOf": [
         {
           "const": "off",

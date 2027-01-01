@@ -62,7 +62,7 @@ pub type ct_uncertainty_t = u32;
 /// default). Corner positions are identical under both tiers.
 pub const CT_UNCERTAINTY_OFF: ct_uncertainty_t = 0;
 /// Propagate the image noise through each corner's localizer and add its
-/// systematic-error term.
+/// systematic-error term. Deprecated, see `ct_chess_config_t`.
 pub const CT_UNCERTAINTY_PROPAGATED: ct_uncertainty_t = 1;
 
 /// Fixed board marker-layout identifier type.
@@ -264,6 +264,9 @@ pub struct ct_position_covariance_t {
 /// the detector did not run the corner pass itself, or the estimate declined;
 /// the σ statistics when no corner carries a covariance; the local statistics
 /// when no corner qualifies.
+///
+/// Every member but the two `local_residual_*` comes from the covariance and is
+/// deprecated with `ct_chess_config_t::uncertainty`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ct_detection_quality_t {
@@ -439,6 +442,7 @@ pub struct ct_puzzleboard_result_t {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ct_center_of_mass_config_t {
+    /// Deprecated, see `ct_chess_config_t`: set it to `2`.
     pub radius: i32,
 }
 
@@ -447,8 +451,11 @@ pub struct ct_center_of_mass_config_t {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ct_saddle_point_config_t {
     pub radius: i32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `0.001`.
     pub det_margin: f32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `1.5`.
     pub max_offset: f32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `0.0001`.
     pub min_abs_det: f32,
 }
 
@@ -473,12 +480,16 @@ pub struct ct_refiner_config_t {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ct_chess_params_t {
+    /// Deprecated, see `ct_chess_config_t`: set it to `CT_FALSE`. For blurred
+    /// boards lower `threshold` instead.
     pub use_radius10: u32,
     /// Absolute floor on the raw ChESS response; a corner is kept when its
     /// response exceeds this value. `0.0` accepts every strictly-positive
     /// response (the paper's contract).
     pub threshold: f32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `2`.
     pub nms_radius: u32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `2`.
     pub min_cluster_size: u32,
     pub refiner: ct_refiner_config_t,
 }
@@ -487,7 +498,10 @@ pub struct ct_chess_params_t {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ct_pyramid_params_t {
+    /// `1` searches the image at its own resolution only, a larger value a
+    /// pyramid. Values above `2` are deprecated, see `ct_chess_config_t`.
     pub num_levels: u32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `128`.
     pub min_size: usize,
 }
 
@@ -496,7 +510,9 @@ pub struct ct_pyramid_params_t {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ct_coarse_to_fine_params_t {
     pub pyramid: ct_pyramid_params_t,
+    /// Deprecated, see `ct_chess_config_t`: set it to `3`.
     pub refinement_radius: u32,
+    /// Deprecated, see `ct_chess_config_t`: set it to `3`.
     pub merge_radius: f32,
 }
 
@@ -509,6 +525,9 @@ pub struct ct_upscale_config_t {
 }
 
 /// Shared ChESS configuration for raw corner detection.
+///
+/// The fields marked deprecated go away in the major ABI version that moves to
+/// chess-corners 3.0, where each has the one value its comment gives.
 ///
 /// ABI note (6.0.0): `noise_sigma` and `uncertainty` are appended. Both are
 /// safe to zero-initialise: `0` is `CT_UNCERTAINTY_OFF`, the default tier,
@@ -524,9 +543,12 @@ pub struct ct_chess_config_t {
     /// each corner's position covariance in px², read only under
     /// `CT_UNCERTAINTY_PROPAGATED` (setting it under `CT_UNCERTAINTY_OFF` is
     /// a configuration error). Unset estimates it from each image; set it when
-    /// the sensor noise is known.
+    /// the sensor noise is known. Deprecated with `uncertainty`.
     pub noise_sigma: ct_optional_f32_t,
     /// Which position uncertainty to compute (a `ct_uncertainty_t` constant).
+    /// Deprecated: leave it `CT_UNCERTAINTY_OFF`. The covariance does not tell
+    /// accurate corners from inaccurate ones; to weight corners, use one
+    /// constant for all of them.
     pub uncertainty: ct_uncertainty_t,
 }
 

@@ -135,6 +135,9 @@ typedef uint32_t ct_refiner_kind_t;
  * Center-of-mass refiner configuration.
  */
 typedef struct ct_center_of_mass_config_t {
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `2`.
+   */
   int32_t radius;
 } ct_center_of_mass_config_t;
 
@@ -143,8 +146,17 @@ typedef struct ct_center_of_mass_config_t {
  */
 typedef struct ct_saddle_point_config_t {
   int32_t radius;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `0.001`.
+   */
   float det_margin;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `1.5`.
+   */
   float max_offset;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `0.0001`.
+   */
   float min_abs_det;
 } ct_saddle_point_config_t;
 
@@ -169,6 +181,10 @@ typedef struct ct_refiner_config_t {
  * already meant).
  */
 typedef struct ct_chess_params_t {
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `CT_FALSE`. For blurred
+   * boards lower `threshold` instead.
+   */
   uint32_t use_radius10;
   /**
    * Absolute floor on the raw ChESS response; a corner is kept when its
@@ -176,7 +192,13 @@ typedef struct ct_chess_params_t {
    * response (the paper's contract).
    */
   float threshold;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `2`.
+   */
   uint32_t nms_radius;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `2`.
+   */
   uint32_t min_cluster_size;
   struct ct_refiner_config_t refiner;
 } ct_chess_params_t;
@@ -185,7 +207,14 @@ typedef struct ct_chess_params_t {
  * ChESS pyramid configuration.
  */
 typedef struct ct_pyramid_params_t {
+  /**
+   * `1` searches the image at its own resolution only, a larger value a
+   * pyramid. Values above `2` are deprecated, see `ct_chess_config_t`.
+   */
   uint32_t num_levels;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `128`.
+   */
   size_t min_size;
 } ct_pyramid_params_t;
 
@@ -194,7 +223,13 @@ typedef struct ct_pyramid_params_t {
  */
 typedef struct ct_coarse_to_fine_params_t {
   struct ct_pyramid_params_t pyramid;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `3`.
+   */
   uint32_t refinement_radius;
+  /**
+   * Deprecated, see `ct_chess_config_t`: set it to `3`.
+   */
   float merge_radius;
 } ct_coarse_to_fine_params_t;
 
@@ -230,6 +265,9 @@ typedef uint32_t ct_uncertainty_t;
 /**
  * Shared ChESS configuration for raw corner detection.
  *
+ * The fields marked deprecated go away in the major ABI version that moves to
+ * chess-corners 3.0, where each has the one value its comment gives.
+ *
  * ABI note (6.0.0): `noise_sigma` and `uncertainty` are appended. Both are
  * safe to zero-initialise: `0` is `CT_UNCERTAINTY_OFF`, the default tier,
  * and an unset `noise_sigma` estimates the pixel noise from each image when
@@ -244,11 +282,14 @@ typedef struct ct_chess_config_t {
    * each corner's position covariance in px², read only under
    * `CT_UNCERTAINTY_PROPAGATED` (setting it under `CT_UNCERTAINTY_OFF` is
    * a configuration error). Unset estimates it from each image; set it when
-   * the sensor noise is known.
+   * the sensor noise is known. Deprecated with `uncertainty`.
    */
   struct ct_optional_f32_t noise_sigma;
   /**
    * Which position uncertainty to compute (a `ct_uncertainty_t` constant).
+   * Deprecated: leave it `CT_UNCERTAINTY_OFF`. The covariance does not tell
+   * accurate corners from inaccurate ones; to weight corners, use one
+   * constant for all of them.
    */
   ct_uncertainty_t uncertainty;
 } ct_chess_config_t;
@@ -307,6 +348,9 @@ typedef struct ct_chessboard_detect_args_t {
  * the detector did not run the corner pass itself, or the estimate declined;
  * the σ statistics when no corner carries a covariance; the local statistics
  * when no corner qualifies.
+ *
+ * Every member but the two `local_residual_*` comes from the covariance and is
+ * deprecated with `ct_chess_config_t::uncertainty`.
  */
 typedef struct ct_detection_quality_t {
   /**
@@ -1030,7 +1074,7 @@ typedef struct ct_puzzleboard_detect_buffers_t {
 
 /**
  * Propagate the image noise through each corner's localizer and add its
- * systematic-error term.
+ * systematic-error term. Deprecated, see `ct_chess_config_t`.
  */
 #define CT_UNCERTAINTY_PROPAGATED 1
 

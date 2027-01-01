@@ -41,12 +41,9 @@ chess-corners = "2.0"
 
     write_file(
         &main_path,
-        r#"use calib_targets::detect::{self, DetectorConfig};
-// Advanced ChESS tuning types come from `chess-corners` directly — the
-// `calib-targets` facade re-exports only `DetectorConfig` + `OrientationMethod`.
-use chess_corners::{
-    ChessRing, DetectionStrategy, ImageRefiner, MultiscaleConfig, NoiseLevel, Uncertainty,
-};
+        r#"use calib_targets::detect::{self, DetectorConfig, OnRefinerReject, OrientationMethod};
+// Advanced ChESS tuning types come from `chess-corners` directly.
+use chess_corners::{DetectionStrategy, ImageRefiner, SaddlePointConfig, UpscaleConfig};
 
 fn main() {
     // `DetectorConfig` is `#[non_exhaustive]` (re-exported from
@@ -54,19 +51,14 @@ fn main() {
     // mutate the fields they care about; struct literal syntax is
     // intentionally forbidden.
     let _named_default: DetectorConfig = detect::default_chess_config();
-    // Since chess-corners 1.0 the threshold is a bare `f32` (an absolute
-    // response floor for the ChESS strategy), and `nms_radius` /
-    // `min_cluster_size` live on the shared `DetectionParams` rather than on
-    // the per-strategy `ChessConfig`.
+    let mut saddle_point = SaddlePointConfig::default();
+    saddle_point.radius = 3;
     let cfg = DetectorConfig::chess()
         .with_threshold(15.0)
-        .with_multiscale(MultiscaleConfig::pyramid(2, 64, 3))
-        .with_detection(|d| d.min_cluster_size = 1)
-        .with_chess(|c| c.ring = ChessRing::Broad)
-        .with_refiner(ImageRefiner::saddle_point())
-        .with_uncertainty(Uncertainty::Propagated {
-            noise: NoiseLevel::Estimate,
-        });
+        .with_upscale(UpscaleConfig::fixed(2))
+        .with_chess(|c| c.on_refiner_reject = OnRefinerReject::KeepCenterOfMass)
+        .with_refiner(ImageRefiner::SaddlePoint(saddle_point))
+        .with_orientation_method(OrientationMethod::DiskFit);
     assert!(matches!(cfg.strategy, DetectionStrategy::Chess(_)));
 
     let pixels = vec![0u8; 16 * 16];

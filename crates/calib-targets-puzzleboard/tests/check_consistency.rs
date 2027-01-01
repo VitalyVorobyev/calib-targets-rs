@@ -74,12 +74,7 @@ fn puzzleboard_corners_pass_check_consistency_square_lattice() {
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
     // 2) Detect ChESS corners and feed into the puzzleboard detector.
-    let cfg = // chess-corners 1.0 removed relative thresholding for the ChESS
-    // strategy (`threshold` is now an absolute floor on the raw response;
-    // only Radon reads it as a fraction). Rather than invent an absolute
-    // number to imitate the old adaptive cutoff, use the workspace
-    // production default, so this exercises the config real callers get.
-    default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
     let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
     let corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();

@@ -64,9 +64,9 @@ use tracing::instrument;
 // (`ChessConfig`, `RadonConfig`, `SaddlePointConfig`, …) come from the
 // `chess-corners` crate directly — re-exporting the whole upstream surface
 // would freeze it into this crate's semver contract.
-pub use core::{
-    DetectorConfig, ImageRefiner, NoiseLevel, OnRefinerReject, OrientationMethod, Uncertainty,
-};
+pub use core::{DetectorConfig, ImageRefiner, OnRefinerReject, OrientationMethod};
+#[allow(deprecated, reason = "callers still get the warning")]
+pub use core::{NoiseLevel, Uncertainty};
 
 #[cfg(feature = "diagnostics")]
 mod diagnose;

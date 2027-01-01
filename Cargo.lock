@@ -324,9 +324,9 @@ checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
 
 [[package]]
 name = "box-image-pyramid"
-version = "2.2.1"
+version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d9301c18058485581f5f00515ea791cc36c4ef494effdd6df6cebdefefc0fa3"
+checksum = "c06553bd01c7b869b9451d34075123d999055bfed988b7b69aece37604430baa"
 dependencies = [
  "rayon",
 ]
@@ -380,7 +380,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "calib-targets"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "assert_cmd",
  "calib-targets-aruco",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-aruco"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets-chessboard",
  "calib-targets-core",
@@ -424,7 +424,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-bench"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets",
  "calib-targets-chessboard",
@@ -444,7 +444,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-charuco"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets",
  "calib-targets-aruco",
@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-chessboard"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "approx",
  "calib-targets",
@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-core"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "chess-corners",
  "libm",
@@ -516,7 +516,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-marker"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets-chessboard",
  "calib-targets-core",
@@ -534,7 +534,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-print"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets-aruco",
  "calib-targets-charuco",
@@ -551,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-puzzleboard"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets",
  "calib-targets-chessboard",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-py"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets",
  "chess-corners",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-studio"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "axum",
  "calib-targets",
@@ -606,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-wasm"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calib-targets",
  "calib-targets-aruco",
@@ -675,9 +675,9 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "chess-corners"
-version = "2.2.1"
+version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae7c723befd20f909ef485952ff0e72df5e95be67ef3d080f347b69b1c2a452b"
+checksum = "941e697f371404b3291b08b9a407797ef7ae1b85161ee1d48b10c5db74211e99"
 dependencies = [
  "box-image-pyramid",
  "chess-corners-core",
@@ -689,9 +689,9 @@ dependencies = [
 
 [[package]]
 name = "chess-corners-core"
-version = "2.2.1"
+version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3c1380b951c28779b998fc89dfbd80deaccd321562c51d559a029608ee52d06"
+checksum = "324c22572caecb9c00e5c8be737fc5ee6b3e3f8a1b67ccf871daf127a9c08c3e"
 dependencies = [
  "rayon",
  "schemars",

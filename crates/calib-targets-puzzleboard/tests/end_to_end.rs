@@ -59,12 +59,7 @@ fn render_detect_roundtrip_on_small_puzzleboard() {
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
     // 2) Detect ChESS corners.
-    let cfg = // chess-corners 1.0 removed relative thresholding for the ChESS
-    // strategy (`threshold` is now an absolute floor on the raw response;
-    // only Radon reads it as a fraction). Rather than invent an absolute
-    // number to imitate the old adaptive cutoff, use the workspace
-    // production default, so this exercises the config real callers get.
-    default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     let mut detector = ChessDetector::new(cfg).expect("build ChESS detector");
     let descriptors = detector.detect(&gray).expect("ChESS detection");
     assert!(
@@ -162,12 +157,7 @@ fn fixed_board_agrees_with_full_on_whole_view() {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let cfg = // chess-corners 1.0 removed relative thresholding for the ChESS
-    // strategy (`threshold` is now an absolute floor on the raw response;
-    // only Radon reads it as a fraction). Rather than invent an absolute
-    // number to imitate the old adaptive cutoff, use the workspace
-    // production default, so this exercises the config real callers get.
-    default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
     let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
     let corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
@@ -236,12 +226,7 @@ fn fixed_board_agrees_across_disjoint_partial_views() {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let cfg = // chess-corners 1.0 removed relative thresholding for the ChESS
-    // strategy (`threshold` is now an absolute floor on the raw response;
-    // only Radon reads it as a fraction). Rather than invent an absolute
-    // number to imitate the old adaptive cutoff, use the workspace
-    // production default, so this exercises the config real callers get.
-    default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
     let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
     let all_corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
@@ -400,12 +385,7 @@ fn run_image_rotation_test(upscale: u32, rotation_deg: u32) {
         _ => panic!("unsupported rotation {rotation_deg}"),
     };
 
-    let cfg = // chess-corners 1.0 removed relative thresholding for the ChESS
-    // strategy (`threshold` is now an absolute floor on the raw response;
-    // only Radon reads it as a fraction). Rather than invent an absolute
-    // number to imitate the old adaptive cutoff, use the workspace
-    // production default, so this exercises the config real callers get.
-    default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
 
     let board_spec = PuzzleBoardSpec::with_origin(

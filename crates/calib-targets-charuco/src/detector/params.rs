@@ -257,6 +257,7 @@ fn default_cell_weight_border_threshold() -> f32 {
 /// do, computed at the front end's noise level (`NoiseLevel::Known`) — an
 /// estimate here would run over the *whole* image on every ROI call.
 pub(crate) fn redetect_params(front_end: &DetectorConfig) -> DetectorConfig {
+    #[allow(deprecated, reason = "2, as in chess-corners 3.0, changes results")]
     let mut cfg = DetectorConfig::chess()
         .with_threshold(0.0)
         .with_detection(|d| d.min_cluster_size = 1)
@@ -396,7 +397,9 @@ mod tests {
         // Absolute floor of 0.0 — the paper contract, and what this path has
         // always effectively run at.
         assert_eq!(cfg.threshold, 0.0);
-        assert_eq!(cfg.detection.min_cluster_size, 1);
+        #[allow(deprecated, reason = "the looser gate `redetect_params` sets")]
+        let min_cluster_size = cfg.detection.min_cluster_size;
+        assert_eq!(min_cluster_size, 1);
         // Orientation is skipped: the re-detection uses only the position,
         // so the per-corner axis fit would be wasted cost.
         assert!(cfg.orientation_method.is_none());
@@ -411,18 +414,22 @@ mod tests {
 
     #[test]
     fn redetect_params_localize_like_the_front_end() {
-        let front_end = default_chess_config()
-            .without_refiner()
-            .with_chess(|c| c.ring = chess_corners::ChessRing::Broad);
-        let cfg = redetect_params(&front_end);
-        assert_eq!(cfg.refiner, front_end.refiner);
-        assert_eq!(cfg.strategy, front_end.strategy);
-        // The gates are still the re-detection's own.
-        assert_eq!(cfg.threshold, 0.0);
-        assert!(cfg.orientation_method.is_none());
+        for front_end in [
+            default_chess_config().without_refiner(),
+            default_chess_config()
+                .with_chess(|c| c.on_refiner_reject = chess_corners::OnRefinerReject::Drop),
+        ] {
+            let cfg = redetect_params(&front_end);
+            assert_eq!(cfg.refiner, front_end.refiner);
+            assert_eq!(cfg.strategy, front_end.strategy);
+            // The gates are still the re-detection's own.
+            assert_eq!(cfg.threshold, 0.0);
+            assert!(cfg.orientation_method.is_none());
+        }
     }
 
     #[test]
+    #[allow(deprecated, reason = "the one setting that can be invalid")]
     fn redetect_params_fall_back_when_the_localizer_is_invalid() {
         let mut saddle = chess_corners::SaddlePointConfig::default();
         saddle.radius = 0;

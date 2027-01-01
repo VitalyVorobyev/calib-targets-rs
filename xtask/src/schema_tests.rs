@@ -17,7 +17,7 @@ use calib_targets_chessboard::{ChessboardAdvancedTuning, ChessboardParams};
 use calib_targets_core::blur::{
     BoardPhotometricOptions, DisplaySurfaceModel, PhotometricFitOptions, RadiometricModel,
 };
-use calib_targets_core::{default_chess_config, DetectorConfig};
+use calib_targets_core::{default_chess_config, ChessConfigInput, DetectorConfig};
 use calib_targets_marker::{
     CellCoords, CirclePolarity, MarkerBoardParams, MarkerBoardSpec, MarkerCircleSpec,
 };
@@ -114,6 +114,7 @@ fn schema_file_names_are_unique_and_json() {
 // ── DetectorConfig (chess_config.json) ───────────────────────────────────────
 
 #[test]
+#[allow(deprecated, reason = "Radon, until chess-corners 3.0")]
 fn chess_config_accepts_workspace_default_and_presets() {
     assert_valid(
         "chess_config.json",
@@ -130,6 +131,50 @@ fn chess_config_accepts_workspace_default_and_presets() {
     ] {
         assert_valid("chess_config.json", name, &cfg);
     }
+}
+
+/// Every default the schemas state for a corner config is the value our reader
+/// fills in for the omitted key.
+#[test]
+fn chess_config_defaults_are_what_the_reader_fills_in() {
+    let read = |config: Value| {
+        serde_json::from_value::<ChessConfigInput>(config)
+            .map(DetectorConfig::from)
+            .expect("readable config")
+    };
+    let omitted = read(json!({}));
+    let mut checked = Vec::new();
+    for file in schemas() {
+        let config = match file.name {
+            "chess_config.json" => &file.schema,
+            _ => &file.schema["$defs"]["DetectorConfig"],
+        };
+        let Some(properties) = config["properties"].as_object() else {
+            continue;
+        };
+        for (key, property) in properties {
+            let default = property
+                .get("default")
+                .unwrap_or_else(|| panic!("{}: `{key}` states no default", file.name));
+            assert_eq!(
+                read(json!({ key: default })),
+                omitted,
+                "{}: `{key}`",
+                file.name
+            );
+        }
+        checked.push(file.name);
+    }
+    assert_eq!(
+        checked,
+        [
+            "chess_config.json",
+            "charuco_params.json",
+            "marker_board_params.json",
+            "puzzleboard_params.json",
+            "puzzlepole_params.json"
+        ]
+    );
 }
 
 #[test]

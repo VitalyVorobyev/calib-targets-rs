@@ -86,6 +86,7 @@ impl PositionCovariance {
     }
 }
 
+#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
 impl From<chess_corners::PositionCovariance> for PositionCovariance {
     fn from(c: chess_corners::PositionCovariance) -> Self {
         Self::new(c.xx, c.xy, c.yy)
@@ -161,6 +162,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
     fn converts_from_upstream() {
         let up = chess_corners::PositionCovariance::new(0.1, 0.02, 0.3);
         assert_eq!(

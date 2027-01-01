@@ -58,20 +58,23 @@ use calib_targets::puzzleboard::{
 // Advanced ChESS tuning types are imported from `chess-corners` directly —
 // the `calib-targets` facade re-exports only `DetectorConfig` +
 // `OrientationMethod`.
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
+use chess_corners::{CenterOfMassConfig, ChessRing, NoiseLevel, Uncertainty};
 use chess_corners::{
-    CenterOfMassConfig, ChessRing, ImageRefiner, MultiscaleConfig, NoiseLevel, OnRefinerReject,
-    SaddlePointConfig, Uncertainty, UpscaleConfig,
+    ImageRefiner, MultiscaleConfig, OnRefinerReject, SaddlePointConfig, UpscaleConfig,
 };
 
 // ─── Shared ChESS config ────────────────────────────────────────────────────
 
 /// The C refiner selection, lowered onto `chess-corners`' two stages: the
 /// ChESS center-of-mass tuning and the optional image refiner.
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 pub(crate) struct ConvertedRefiner {
     pub(crate) center_of_mass: CenterOfMassConfig,
     pub(crate) image_refiner: Option<ImageRefiner>,
 }
 
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 pub(crate) fn convert_refiner_kind(
     value: crate::types::ct_refiner_kind_t,
     cfg: &crate::types::ct_refiner_config_t,
@@ -169,6 +172,7 @@ fn convert_upscale_config(config: &ct_upscale_config_t) -> FfiResult<UpscaleConf
     Ok(cfg)
 }
 
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 fn convert_uncertainty(
     uncertainty: ct_uncertainty_t,
     noise_sigma: Option<f32>,
@@ -190,6 +194,7 @@ fn convert_uncertainty(
     }
 }
 
+#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 pub(crate) fn convert_chess_config(config: &ct_chess_config_t) -> FfiResult<DetectorConfig> {
     // Lower the flat C `ct_chess_params_t` directly onto the strategy-typed
     // `DetectorConfig`. The flat shape (`use_radius10`, `threshold`,

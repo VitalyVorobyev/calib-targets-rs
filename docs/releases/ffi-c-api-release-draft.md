@@ -1,11 +1,9 @@
-# calib-targets 0.19.0
+# calib-targets 0.19.1
 
-The saddle-point refiner now places corners by default in Rust, Python and
-WebAssembly. Positions move by a fraction of a pixel: clearly more accurate on
-sharp images, slightly less on strongly blurred ChArUco boards. The C API has no default
-corner config, and its results are unchanged: set `CT_REFINER_KIND_SADDLE_POINT`
-with radius 2 to get the same placement. See the
-[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0190--2026-12-31).
+Moves to `chess-corners` 2.4. Detection results are unchanged. The corner settings
+and the position covariance that `chess-corners` 3.0 removes are now deprecated; the
+header says which value to set instead. See the
+[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0191--2027-01-01).
 
 ## Native C API archives
 
@@ -22,8 +20,8 @@ version, not the workspace version.
 
 ## ABI 6.0.5
 
-Workspace 0.19.0 ships the 6.0.5 native ABI, as 0.18.2 did, with no type,
-layout or symbol change since 6.0.0: a caller built against 6.0.0–6.0.4 links
+Workspace 0.19.1 ships the 6.0.5 native ABI, as 0.18.2 and 0.19.0 did, with no
+type, layout or symbol change since 6.0.0: a caller built against 6.0.0–6.0.4 links
 and runs unchanged. A caller
 built against 5.x or earlier must relink and rebuild every caller-allocated
 array, because several structs differ in size. Older ABI history is in

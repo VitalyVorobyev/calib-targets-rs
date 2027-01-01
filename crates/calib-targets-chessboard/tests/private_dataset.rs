@@ -12,8 +12,8 @@
 //! marked `#[ignore]` because it reads 20 images and is slow; run it with
 //! `cargo test -p calib-targets-chessboard --release -- --ignored`.
 //!
-//! Both tests skip (never panic) when the private dataset directory is
-//! absent, so CI on a fresh public checkout passes.
+//! The smoke test skips when the private dataset is absent, so CI on a fresh
+//! public checkout passes. The full sweep runs only on request, and fails then.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -30,8 +30,7 @@ const MIN_DETECTIONS: usize = 119;
 
 /// Location of the private regression dataset. The 20 target PNGs are
 /// copyrighted customer material that live outside the public repo
-/// under `privatedata/`; `.exists()` is the skip gate for every test
-/// and bench that reads them, so CI on a fresh checkout still passes.
+/// under `privatedata/`.
 ///
 /// Point `CALIB_CHESSBOARD_PRIVATE_DATASET` at any directory
 /// containing `target_0.png`..`target_19.png` (stacked 6-snap PNGs)
@@ -115,15 +114,11 @@ fn smoke_first_subframe_detects() {
 #[ignore = "full 120-snap dataset sweep; run with --ignored"]
 fn full_dataset_precision_contract() {
     let dir = dataset_dir();
-    if !dir.exists() {
-        eprintln!(
-            "skipping full dataset test: {} not present. \
-             The private regression dataset lives under privatedata/ — \
-             drop the target_*.png files there to enable this test.",
-            dir.display()
-        );
-        return;
-    }
+    assert!(
+        dir.exists(),
+        "no dataset at {}: set CALIB_CHESSBOARD_PRIVATE_DATASET to its directory",
+        dir.display()
+    );
 
     let chess_cfg = default_chess_config();
     let detector =

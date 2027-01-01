@@ -38,7 +38,7 @@ fn test_pole() -> PuzzlePoleSpec {
 }
 
 fn detect_corners(img: &image::GrayImage) -> Vec<(f32, f32)> {
-    let cfg = default_chess_config().with_detection(|d| d.nms_radius = 3);
+    let cfg = default_chess_config();
     ChessDetector::new(cfg)
         .expect("build ChESS detector")
         .detect(img)
@@ -275,33 +275,32 @@ fn the_grid_builder_survives_a_cylinder() {
             let found = detect_corners(&img);
             let (detected, _) = recall(&expected, &found, 2.0);
 
-            let corners: Vec<_> =
-                ChessDetector::new(default_chess_config().with_detection(|d| d.nms_radius = 3))
-                    .expect("build ChESS detector")
-                    .detect(&img)
-                    .expect("ChESS detection")
-                    .iter()
-                    .map(|c| {
-                        calib_targets_chessboard::ChessCorner::new(
-                            nalgebra::Point2::new(c.x, c.y),
-                            c.axes
-                                .map(|a| {
-                                    [
-                                        calib_targets_core::AxisEstimate {
-                                            angle: a[0].angle,
-                                            fit_std_error: a[0].fit_std_error,
-                                        },
-                                        calib_targets_core::AxisEstimate {
-                                            angle: a[1].angle,
-                                            fit_std_error: a[1].fit_std_error,
-                                        },
-                                    ]
-                                })
-                                .expect("orientation fit enabled"),
-                            c.response,
-                        )
-                    })
-                    .collect();
+            let corners: Vec<_> = ChessDetector::new(default_chess_config())
+                .expect("build ChESS detector")
+                .detect(&img)
+                .expect("ChESS detection")
+                .iter()
+                .map(|c| {
+                    calib_targets_chessboard::ChessCorner::new(
+                        nalgebra::Point2::new(c.x, c.y),
+                        c.axes
+                            .map(|a| {
+                                [
+                                    calib_targets_core::AxisEstimate {
+                                        angle: a[0].angle,
+                                        fit_std_error: a[0].fit_std_error,
+                                    },
+                                    calib_targets_core::AxisEstimate {
+                                        angle: a[1].angle,
+                                        fit_std_error: a[1].fit_std_error,
+                                    },
+                                ]
+                            })
+                            .expect("orientation fit enabled"),
+                        c.response,
+                    )
+                })
+                .collect();
 
             let mut params = ChessboardParams::default();
             params.min_corner_strength = 33.0;

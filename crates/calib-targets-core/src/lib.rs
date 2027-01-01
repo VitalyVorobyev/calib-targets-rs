@@ -54,9 +54,10 @@ pub use image::{
 #[doc(hidden)]
 pub use chess::ChessConfigInput;
 pub use chess::{
-    default_chess_config, DetectorConfig, ImageRefiner, NoiseLevel, OnRefinerReject,
-    OrientationMethod, Uncertainty,
+    default_chess_config, DetectorConfig, ImageRefiner, OnRefinerReject, OrientationMethod,
 };
+#[allow(deprecated, reason = "callers still get the warning")]
+pub use chess::{NoiseLevel, Uncertainty};
 pub use corner::{AxisEstimate, LabeledCorner, TargetDetection, TargetKind};
 pub use corner_map::{complete_cell_corners, corner_map_bounds, CornerMap};
 pub use covariance::PositionCovariance;

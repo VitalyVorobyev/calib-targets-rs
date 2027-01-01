@@ -5,6 +5,11 @@ true corner (its **position covariance**), and every detection summarises how
 well its corners are localized (its **quality**). This page explains both and
 how to use them.
 
+> **The covariance is deprecated.** It works as described here until this library
+> moves to `chess-corners` 3.0, which removes it: on real images it does not tell
+> accurate corners from inaccurate ones. To weight corners in a calibration, use
+> one constant for all of them. Of the quality, the local residual stays.
+
 ## Switching it on
 
 The covariance is **off by default**: it costs a per-image noise estimate and a

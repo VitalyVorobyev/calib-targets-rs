@@ -14,8 +14,10 @@ computing them in one place makes that impossible.
 from __future__ import annotations
 
 import math
+import sys
+import warnings
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import _core
 from .enums import CirclePolarity, DictionaryName, MarkerLayout
@@ -33,10 +35,74 @@ from .enums import CirclePolarity, DictionaryName, MarkerLayout
 # ---------------------------------------------------------------------------
 
 
+# Settings that chess-corners 3.0 replaces by a constant, and that constant.
+_FUTURE_CONSTANTS: dict[tuple[str, str], int | float | str] = {
+    ("CenterOfMassConfig", "radius"): 2,
+    ("SaddlePointConfig", "det_margin"): 1e-3,
+    ("SaddlePointConfig", "max_offset"): 1.5,
+    ("SaddlePointConfig", "min_abs_det"): 1e-4,
+    ("MultiscaleConfig", "levels"): 2,
+    ("MultiscaleConfig", "min_size"): 128,
+    ("MultiscaleConfig", "refinement_radius"): 3,
+    ("ChessStrategyConfig", "ring"): "canonical",
+    ("DetectionParams", "nms_radius"): 2,
+    ("DetectionParams", "min_cluster_size"): 2,
+    ("ChessConfig", "merge_radius"): 3.0,
+}
+
+
+def _warn_deprecated(message: str) -> None:
+    """Raise a ``DeprecationWarning`` at the line that called this package."""
+    level = 1
+    frame = sys._getframe(0)
+    while frame.f_back is not None and (
+        frame.f_globals.get("__name__", "").partition(".")[0] == "calib_targets"
+    ):
+        frame = frame.f_back
+        level += 1
+    warnings.warn(message, DeprecationWarning, stacklevel=level)
+
+
+class _WarnsOnDeprecated:
+    """Warns when a setting of ``_FUTURE_CONSTANTS`` gets another value, in the
+    constructor or later."""
+
+    __slots__ = ()
+
+    # Hidden from type checkers, which allow any attribute on a class with a
+    # `__setattr__`.
+    if not TYPE_CHECKING:
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            super().__setattr__(name, value)
+            owner = type(self).__name__
+            constant = _FUTURE_CONSTANTS.get((owner, name))
+            if constant is None or value == constant:
+                return
+            # A value that went through Rust's f32, as in our sweep presets.
+            if (
+                isinstance(constant, float)
+                and isinstance(value, float)
+                and math.isclose(value, constant, rel_tol=1e-6)
+            ):
+                return
+            # A single-scale config carries the pyramid's settings unused.
+            if owner == "MultiscaleConfig" and self.kind != "pyramid":
+                return
+            _warn_deprecated(
+                f"{owner}.{name} is deprecated: chess-corners 3.0 fixes it at "
+                f"{constant!r}, and this config sets {value!r}"
+            )
+
+
 @dataclass(slots=True)
-class CenterOfMassConfig:
+class CenterOfMassConfig(_WarnsOnDeprecated):
     """The ChESS detector's own subpixel localizer: the center of mass of the
-    response around each peak (``ChessStrategyConfig.center_of_mass``)."""
+    response around each peak (``ChessStrategyConfig.center_of_mass``).
+
+    Deprecated: chess-corners 3.0 fixes ``radius`` at 2. Another value raises a
+    ``DeprecationWarning``.
+    """
 
     radius: int = 2
 
@@ -49,8 +115,13 @@ class CenterOfMassConfig:
 
 
 @dataclass(slots=True)
-class SaddlePointConfig:
-    """Tuning of the saddle-point image refiner (:meth:`ImageRefiner.saddle_point`)."""
+class SaddlePointConfig(_WarnsOnDeprecated):
+    """Tuning of the saddle-point image refiner (:meth:`ImageRefiner.saddle_point`).
+
+    ``radius`` stays. ``det_margin``, ``max_offset`` and ``min_abs_det`` are
+    deprecated: chess-corners 3.0 fixes them at their defaults here. Another
+    value raises a ``DeprecationWarning``.
+    """
 
     radius: int = 2
     det_margin: float = 1e-3
@@ -82,12 +153,16 @@ class SaddlePointConfig:
 
 
 @dataclass(slots=True)
-class MultiscaleConfig:
+class MultiscaleConfig(_WarnsOnDeprecated):
     """Coarse-to-fine pyramid configuration.
 
     Mirrors ``chess_corners::MultiscaleConfig``: either ``SingleScale``
     (a bare string ``"single_scale"`` on the wire) or ``Pyramid``
     carrying ``levels / min_size / refinement_radius``.
+
+    The three numbers are deprecated: chess-corners 3.0 fixes them at 2, 128
+    and 3. Another value raises a ``DeprecationWarning``, and so does
+    ``pyramid()``, whose default is 3 levels: write ``pyramid(levels=2)``.
     """
 
     kind: str = "single_scale"
@@ -107,7 +182,8 @@ class MultiscaleConfig:
         min_size: int = 128,
         refinement_radius: int = 3,
     ) -> MultiscaleConfig:
-        """Coarse-to-fine pyramid detection with the given parameters."""
+        """Coarse-to-fine pyramid detection. Use ``levels=2`` and leave the
+        other two out; see :class:`MultiscaleConfig`."""
         return cls(
             kind="pyramid",
             levels=int(levels),
@@ -248,7 +324,12 @@ class ImageRefiner:
 # "snake_case")]`` so unit variants round-trip as bare strings: callers
 # pass these directly, no wrapper needed.
 class ChessRing:
-    """ChESS sampling ring radius selector (Rust unit-enum)."""
+    """ChESS sampling ring radius selector (Rust unit-enum).
+
+    Deprecated: chess-corners 3.0 keeps ``CANONICAL`` only, and ``BROAD`` in a
+    config raises a ``DeprecationWarning``. For blurred boards lower
+    ``ChessConfig.threshold`` instead.
+    """
 
     CANONICAL = "canonical"
     BROAD = "broad"
@@ -286,6 +367,11 @@ class Uncertainty:
     image (unreliable on demosaiced or JPEG input — supply it there). Corner
     positions are identical under both.
 
+    Deprecated: :meth:`propagated` raises a ``DeprecationWarning``, and
+    chess-corners 3.0 removes the covariance, which does not tell accurate
+    corners from inaccurate ones. To weight corners, use one constant for all
+    of them.
+
     .. code-block:: python
 
         Uncertainty.off()
@@ -311,6 +397,11 @@ class Uncertainty:
                 )
         object.__setattr__(self, "kind", kind)
         object.__setattr__(self, "noise_sigma", noise_sigma)
+        if kind == "propagated":
+            _warn_deprecated(
+                "the position covariance is deprecated, and chess-corners 3.0 "
+                "removes it: to weight corners, use one constant for all of them"
+            )
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError("Uncertainty is immutable; build a new value")
@@ -369,7 +460,7 @@ class Uncertainty:
 
 
 @dataclass(slots=True)
-class ChessStrategyConfig:
+class ChessStrategyConfig(_WarnsOnDeprecated):
     """ChESS detector strategy payload.
 
     Mirrors the *narrower* ``chess_corners::ChessConfig`` (the
@@ -377,6 +468,9 @@ class ChessStrategyConfig:
     the top-level :class:`ChessConfig` ``strategy`` field. The
     user-facing ``ChessConfig`` Python class corresponds to Rust's
     ``DetectorConfig`` (this whole tree).
+
+    ``on_refiner_reject`` stays. ``ring`` and ``center_of_mass`` are deprecated;
+    see :class:`ChessRing` and :class:`CenterOfMassConfig`.
     """
 
     ring: str = ChessRing.CANONICAL
@@ -535,13 +629,16 @@ class DetectionStrategy:
 
 
 @dataclass(slots=True)
-class DetectionParams:
+class DetectionParams(_WarnsOnDeprecated):
     """Shared non-maximum-suppression and peak-clustering thresholds.
 
     Mirrors ``chess_corners::DetectionParams``. Both detector strategies
     honour these. Before chess-corners 1.0 the two knobs were duplicated on
     each strategy payload (``strategy.chess.nms_radius`` etc.); they now live
     once, here, as a top-level ``detection`` object.
+
+    Deprecated: chess-corners 3.0 fixes both at 2. Another value raises a
+    ``DeprecationWarning``.
     """
 
     nms_radius: int = 2
@@ -606,7 +703,7 @@ def _threshold_from_wire(value: Any) -> float:
 
 
 @dataclass(slots=True)
-class ChessConfig:
+class ChessConfig(_WarnsOnDeprecated):
     """High-level ChESS-detector configuration.
 
     Mirrors ``chess_corners::DetectorConfig`` 1:1 on the wire (serde
@@ -647,11 +744,8 @@ class ChessConfig:
         # weak responses before the corner refiner runs:
         cfg = ChessConfig(threshold=40.0)
 
-        # Loosen non-maximum suppression:
-        cfg = ChessConfig(detection=DetectionParams(nms_radius=3))
-
         # Coarse-to-fine multiscale for large frames:
-        cfg = ChessConfig(multiscale=MultiscaleConfig.pyramid())
+        cfg = ChessConfig(multiscale=MultiscaleConfig.pyramid(levels=2))
 
         # Pre-pipeline upscale for tiny markers:
         cfg = ChessConfig(upscale=UpscaleConfig.fixed(2))
@@ -660,10 +754,11 @@ class ChessConfig:
         # blurred ChArUco boards):
         cfg = ChessConfig(refiner=None)
 
-        # Report each corner's position covariance (off by default), with the
-        # noise estimated per image or a known sensor noise in gray levels:
-        cfg = ChessConfig(uncertainty=Uncertainty.propagated())
-        cfg = ChessConfig(uncertainty=Uncertainty.propagated(noise_sigma=2.0))
+    Deprecated, because chess-corners 3.0 removes them: ``detection``,
+    ``merge_radius`` (fixed at 3.0), ``uncertainty``, and the settings that
+    :class:`MultiscaleConfig`, :class:`SaddlePointConfig` and
+    :class:`ChessStrategyConfig` name. Setting another value than the one that
+    stays raises a ``DeprecationWarning``; the defaults do not.
     """
 
     strategy: DetectionStrategy = field(default_factory=DetectionStrategy.chess)
@@ -676,13 +771,14 @@ class ChessConfig:
     #: ``None`` skips the per-corner axis fit entirely (Rust
     #: ``Option<OrientationMethod>``); every descriptor then carries no axes.
     orientation_method: str | None = OrientationMethod.RING_FIT
+    #: Deprecated: chess-corners 3.0 fixes it at 3.0.
     merge_radius: float = 3.0
     #: Image-refinement stage: the saddle-point refiner by default, or
     #: ``None`` for the ChESS center of mass. :meth:`from_dict` reads an
     #: absent key as ``None``, as Rust does.
     refiner: ImageRefiner | None = field(default_factory=ImageRefiner.saddle_point)
     #: Which position uncertainty each corner reports — an
-    #: :class:`Uncertainty` value. Off by default.
+    #: :class:`Uncertainty` value. Off by default. Deprecated.
     uncertainty: Uncertainty = field(default_factory=Uncertainty.off)
 
     def to_dict(self) -> dict[str, Any]:

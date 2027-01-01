@@ -50,7 +50,9 @@ use calib_targets_core::{
     estimate_homography_rect_to_img, DetectorConfig, GrayImageView, Homography, LabeledCorner,
     PositionCovariance, TargetDetection, TargetKind,
 };
-use chess_corners::{Detector, NoiseLevel, Roi, Uncertainty};
+use chess_corners::{Detector, Roi};
+#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
+use chess_corners::{NoiseLevel, Uncertainty};
 use nalgebra::Point2;
 
 // ---------------------------------------------------------------------------
@@ -175,6 +177,7 @@ impl<'a> Redetector<'a> {
             })
             .map(|c| Redetected {
                 position: Point2::new(c.x, c.y),
+                #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
                 position_covariance: c.position_covariance.map(PositionCovariance::from),
                 response: c.response,
             })
@@ -182,7 +185,7 @@ impl<'a> Redetector<'a> {
 
     /// Run a local ChESS detection in a window centred on `seed`.
     ///
-    /// Drives the facade's single-scale ROI detector
+    /// Drives the facade's ROI detector
     /// ([`Detector::detect_u8_roi`]) over a window of half-width `roi_half_px`
     /// around `seed`, clamped to the image bounds. The detector reports corners
     /// already in the full-image pixel frame. Returns the strongest corner
@@ -204,10 +207,10 @@ impl<'a> Redetector<'a> {
         }
 
         let roi = Roi::new(x0, y0, x1, y1)?;
-        // The ROI path is single-scale and reports positions in the full-image
-        // frame. Its only error modes are a dimension mismatch or an
-        // unsupported (ML) refiner, neither of which the internal redetect
-        // config can hit, so treat any error as "no corner found".
+        // The ROI path reports positions in the full-image frame. Its only error
+        // modes are a dimension mismatch or an unsupported (ML) refiner, neither
+        // of which the internal redetect config can hit, so treat any error as
+        // "no corner found".
         let corners = self
             .detector
             .detect_u8_roi(image.data, image.width as u32, image.height as u32, roi)
@@ -280,6 +283,7 @@ impl FrameNoise {
 
 /// The noise level `front_end` would compute covariances with on `image`, or
 /// `None` when it reports none.
+#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
 fn resolve_noise_sigma(image: &GrayImageView<'_>, front_end: &DetectorConfig) -> Option<f32> {
     // An upscale stage interpolates pixels, so their noise is correlated and
     // the front end reports no covariance, unless an image refiner fits the
@@ -306,6 +310,7 @@ fn resolve_noise_sigma(image: &GrayImageView<'_>, front_end: &DetectorConfig) ->
 
 /// `base` with its covariance computed at the known noise level `sigma`, or
 /// switched off when there is none. Positions do not depend on it.
+#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
 fn at_noise_level(base: DetectorConfig, sigma: Option<f32>) -> DetectorConfig {
     base.with_uncertainty(match sigma {
         Some(sigma) => Uncertainty::Propagated {
@@ -728,6 +733,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
     fn measure_finds_the_corner_and_its_covariance() {
         let data = x_junction(64, 31.3, 32.6);
         let image = GrayImageView {

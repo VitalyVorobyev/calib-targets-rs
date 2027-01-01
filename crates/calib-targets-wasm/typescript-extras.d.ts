@@ -292,6 +292,9 @@ export interface PositionCovariance {
  * `variance_factor` ≈ 1: the covariances describe the local scatter; < 1:
  * conservative; > 1: overconfident or an unmodelled effect (expected on real
  * images). A frame-comparable number, not a pass/fail test.
+ *
+ * Every field but the two `local_residual_*` comes from the covariance and is
+ * deprecated with {@link ChessConfig.uncertainty}.
  */
 export interface DetectionQuality {
   /**
@@ -522,6 +525,10 @@ export interface PuzzleBoardDetection {
 // Parameters: ChESS corners
 // ---------------------------------------------------------------------------
 
+/**
+ * @deprecated chess-corners 3.0 keeps `"canonical"` only. For blurred boards
+ * lower {@link ChessConfig.threshold} instead.
+ */
 export type ChessRing = "canonical" | "broad";
 export type OrientationMethod = "ring_fit" | "disk_fit";
 
@@ -529,6 +536,8 @@ export type OrientationMethod = "ring_fit" | "disk_fit";
  * The image noise level a propagated covariance is expressed with:
  * `"estimate"` (from each image; unreliable on demosaiced or JPEG input) or
  * `{ known: σ }`, the image's total pixel noise in gray levels (`>= 0`).
+ *
+ * @deprecated It serves only {@link Uncertainty}.
  */
 export type NoiseLevel = "estimate" | { known: number };
 
@@ -538,19 +547,27 @@ export type NoiseLevel = "estimate" | { known: number };
  * `{ propagated: { noise } }` propagates the image noise through each corner's
  * localizer and adds a per-localizer systematic term. Corner positions are
  * identical under both.
+ *
+ * @deprecated The covariance does not tell accurate corners from inaccurate
+ * ones, and chess-corners 3.0 removes it. To weight corners, use one constant
+ * for all of them.
  */
 export type Uncertainty = "off" | { propagated: { noise: NoiseLevel } };
 
 /** The ChESS detector's own localizer: center of mass of the response map. */
 export interface CenterOfMassConfig {
+  /** @deprecated chess-corners 3.0 fixes it at 2. */
   radius: number;
 }
 
 /** Quadratic saddle-surface fit on the image patch. */
 export interface SaddlePointConfig {
   radius: number;
+  /** @deprecated chess-corners 3.0 fixes it at 0.001. */
   det_margin: number;
+  /** @deprecated chess-corners 3.0 fixes it at 1.5. */
   max_offset: number;
+  /** @deprecated chess-corners 3.0 fixes it at 0.0001. */
   min_abs_det: number;
 }
 
@@ -574,7 +591,14 @@ export type UpscaleConfig = "disabled" | { fixed: number };
 export type MultiscaleConfig =
   | "single_scale"
   | {
-      pyramid: { levels: number; min_size: number; refinement_radius: number };
+      pyramid: {
+        /** @deprecated chess-corners 3.0 fixes it at 2, the value to set now. */
+        levels: number;
+        /** @deprecated chess-corners 3.0 fixes it at 128. */
+        min_size: number;
+        /** @deprecated chess-corners 3.0 fixes it at 3. */
+        refinement_radius: number;
+      };
     };
 
 /**
@@ -587,16 +611,27 @@ export type OnRefinerReject = "drop" | "keep_center_of_mass";
 
 /** Strategy payload nested under {@link ChessConfig.strategy}. */
 export interface ChessStrategyConfig {
+  /** @deprecated See {@link ChessRing}. */
   ring: ChessRing;
+  /** @deprecated See {@link CenterOfMassConfig}. */
   center_of_mass: CenterOfMassConfig;
   /** Omitted means `"drop"`, the `chess-corners` default. */
   on_refiner_reject?: OnRefinerReject;
 }
 
-/** 3-point subpixel fit of the Radon response-map peak. */
+/**
+ * 3-point subpixel fit of the Radon response-map peak.
+ *
+ * @deprecated See {@link RadonConfig}.
+ */
 export type PeakFitMode = "parabolic" | "gaussian";
 
-/** Whole-image Radon detector payload nested under {@link ChessConfig.strategy}. */
+/**
+ * Whole-image Radon detector payload nested under {@link ChessConfig.strategy}.
+ *
+ * @deprecated chess-corners 3.0 removes the Radon detector. Use the `chess`
+ * strategy, with `upscale: { fixed: 2 }` for small squares.
+ */
 export interface RadonConfig {
   ray_radius: number;
   image_upsample: number;
@@ -606,7 +641,11 @@ export interface RadonConfig {
 
 export type DetectionStrategy = { chess: ChessStrategyConfig } | { radon: RadonConfig };
 
-/** Shared NMS / peak-clustering thresholds, honoured by every strategy. */
+/**
+ * Shared NMS / peak-clustering thresholds, honoured by every strategy.
+ *
+ * @deprecated chess-corners 3.0 fixes both at 2.
+ */
 export interface DetectionParams {
   nms_radius: number;
   min_cluster_size: number;
@@ -625,11 +664,13 @@ export interface ChessConfig {
    * `{ absolute } | { relative }` form, and ChESS has no relative mode.
    */
   threshold: number;
+  /** @deprecated See {@link DetectionParams}. */
   detection: DetectionParams;
   multiscale: MultiscaleConfig;
   upscale: UpscaleConfig;
   /** `null` skips the per-corner axis fit; descriptors then carry no axes. */
   orientation_method: OrientationMethod | null;
+  /** @deprecated chess-corners 3.0 fixes it at 3. */
   merge_radius: number;
   /**
    * Image-refinement stage, or `null` / omitted to keep the detector's own
@@ -637,7 +678,11 @@ export interface ChessConfig {
    * sets the saddle-point refiner.
    */
   refiner?: ImageRefiner | null;
-  /** Which position uncertainty each corner reports. Default `"off"`. */
+  /**
+   * Which position uncertainty each corner reports. Default `"off"`.
+   *
+   * @deprecated See {@link Uncertainty}.
+   */
   uncertainty?: Uncertainty;
 }
 
