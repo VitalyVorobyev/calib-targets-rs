@@ -9,6 +9,11 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+## 0.19.2 — 2027-01-02
+
+ChArUco boards could get wrong corner ids. If you detect ChArUco boards, update. The
+API is unchanged.
+
 ### Fixed
 
 - **ChArUco: small board fragments no longer get wrong corner ids.** Until now the
