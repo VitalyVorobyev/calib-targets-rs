@@ -1,12 +1,14 @@
 #[path = "support/cmake.rs"]
 mod cmake_support;
+#[path = "support/native.rs"]
+mod native_support;
 mod support;
 
 use std::fs;
 use std::process::Command;
 
 use cmake_support::{
-    build_cmake_example, cmake_executable_path, configure_cmake_example, consumer_command,
+    build_cmake_example, cmake_executable_path, configure_cmake_example, run_cmake_consumer,
 };
 use support::{
     build_ffi_cdylib_with_profile, cargo_program, crate_root, find_program, run_command, temp_dir,
@@ -78,8 +80,10 @@ fn staged_cmake_consumer_builds_and_runs() {
     );
     let executable = cmake_executable_path(&cmake_build_dir, "chessboard_cmake_consumer", "debug");
 
-    run_command(
-        consumer_command(&executable, &package_prefix.join("lib")).arg(&pgm_path),
+    run_cmake_consumer(
+        &executable,
+        &pgm_path,
+        &package_prefix,
         "run CMake consumer example",
     );
 }

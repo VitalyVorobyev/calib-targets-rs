@@ -1,7 +1,8 @@
-use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::native_support::{dylib_env_var, prepend_search_path};
 use crate::support::{exe_suffix, run_command};
 
 pub fn cmake_config_for_profile(profile: &str) -> &'static str {
@@ -56,11 +57,13 @@ pub fn build_cmake_example(cmake: &str, build_dir: &Path, profile: &str, context
     );
 }
 
-/// The command that runs a consumer as a user would: without the library search
-/// paths that cargo sets for a test, and on Windows with `package_lib_dir` on
-/// `PATH`, as the quickstart says.
-pub fn consumer_command(executable: &Path, package_lib_dir: &Path) -> Command {
+/// Runs a consumer built against the package in `package_prefix` as a user would:
+/// first where CMake found the package, then with the package moved to another
+/// folder and the library search path pointing there.
+pub fn run_cmake_consumer(executable: &Path, image: &Path, package_prefix: &Path, context: &str) {
     let mut command = Command::new(executable);
+    command.arg(image);
+    // Cargo sets these for a test, and they can point to another build.
     for var in [
         "LD_LIBRARY_PATH",
         "DYLD_LIBRARY_PATH",
@@ -68,12 +71,15 @@ pub fn consumer_command(executable: &Path, package_lib_dir: &Path) -> Command {
     ] {
         command.env_remove(var);
     }
+    let search = |prefix: &Path| prepend_search_path(dylib_env_var(), &prefix.join("lib"));
     if cfg!(windows) {
-        let mut paths = vec![package_lib_dir.to_path_buf()];
-        if let Some(existing) = env::var_os("PATH") {
-            paths.extend(env::split_paths(&existing));
-        }
-        command.env("PATH", env::join_paths(paths).expect("join PATH"));
+        // Windows has no rpath; the quickstart says to extend `PATH`.
+        command.env(dylib_env_var(), search(package_prefix));
     }
-    command
+    run_command(&mut command, context);
+
+    let moved = package_prefix.with_file_name("moved-package");
+    fs::rename(package_prefix, &moved).expect("move the package");
+    command.env(dylib_env_var(), search(&moved));
+    run_command(&mut command, &format!("{context}, with the package moved"));
 }
