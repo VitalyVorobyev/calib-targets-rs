@@ -39,7 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match detect::detect_chessboard(&detect::gray_view(&img), &chess_cfg, &params) {
         Ok(det) => println!("labelled {} corners", det.corners.len()),
-        Err(err) => println!("no board: {err}"),
+        // `is_not_found` separates a miss from a misuse (a bad image or config).
+        Err(err) if err.is_not_found() => println!("no board: {err}"),
+        Err(err) => return Err(err.into()),
     }
     Ok(())
 }

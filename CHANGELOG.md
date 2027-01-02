@@ -24,14 +24,19 @@ ABI moves to 7.0.0.
   says what to write.
 - **Breaking: a key left out of a JSON, dict or JS corner config has its
   `default_chess_config()` value.** An omitted `refiner` was none and is now the
-  saddle point; an omitted `threshold` was 30 and is now 15. Write
-  `"refiner": null` for none.
+  saddle point: write `"refiner": null` for none. An omitted `threshold` was 30 in
+  Rust and JavaScript and is now 15, as in Python.
 - **Breaking: a refiner of your own drops the corners it rejects** unless it has
-  `on_reject` `keep_center_of_mass`, as the default one does.
+  `on_reject` `keep_center_of_mass`, as the default one does. Before, that
+  was a setting of the detector, and the default kept them.
 - **Breaking: an invalid corner config is an error.** It looked like an image without
   corners. In Rust `detect_corners` and `detect_chessboard_all` return a `Result`, and
   the board detectors refuse such a `params.chess` when they are constructed; Python
-  raises a `ValueError` and JavaScript throws.
+  raises a `ValueError` and JavaScript throws. A config without orientation is
+  refused too, except by `detect_corners`: no board can be found with it.
+- **JavaScript: a key that is `undefined` counts as omitted**, and `null` in place of a
+  corner config means the default in every function. Some keys read `undefined` as
+  `null`, the others threw.
 - **Breaking: the npm package uses WebAssembly SIMD** and needs Chrome 91, Firefox 89,
   Safari 16.4, Node 16.4 or newer. In Node on an Apple M4 Pro a
   detection is 1.4 times (ChArUco) to 2.9 times (chessboard) as fast, with identical
@@ -43,6 +48,12 @@ ABI moves to 7.0.0.
 ### Added
 
 - C: `ct_chess_config_init_default`, and `ct_chess_config_t.orientation`.
+
+### Fixed
+
+- **C on macOS: a program linked against the release archive starts.** The library
+  named the build machine's path as its own, and the program stopped with "Library not
+  loaded".
 
 ### Removed
 

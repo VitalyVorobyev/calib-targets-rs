@@ -171,8 +171,9 @@ Defaults from `for_board(spec)` work for most targets.
   through its log-likelihood scoring, and the margin gate deliberately
   *declines* a frame whose decode is too ambiguous rather than risk a wrong
   ID (precision-first). If blur is costing you whole frames, attack it
-  upstream — raise `px_per_square`, upscale the input, or lower
-  `alignment_min_margin` slightly to accept lower-confidence alignments.
+  upstream — raise `px_per_square`, search an enlarged image with
+  `chess.scale` (`SearchScale::Double`), or lower `alignment_min_margin`
+  slightly to accept lower-confidence alignments.
 - **Uneven illumination** — each cell is thresholded on its own, so a
   gradient across the board does not need a knob.
 - **Tight near-tie hypotheses** — lower `alignment_min_margin` to 0.02 for
@@ -194,8 +195,9 @@ the [book chapter][book-chapter].
 - **Dictionary must be printed on the board.** This is a matching step,
   not a discovery step — `CharucoBoardSpec::dictionary` must match what
   you printed.
-- **Small cell sizes in pixels** (< ~5 px per cell) require input
-  upscaling before detection; the detector does not auto-upscale.
+- **Small cell sizes in pixels** (< ~5 px per cell) need an enlarged search:
+  set `chess.scale` to `SearchScale::Double` or more. The detector does not
+  do it on its own.
 
 ## Features
 

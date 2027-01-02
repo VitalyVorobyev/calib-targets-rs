@@ -20,8 +20,8 @@ rationale is at the end of this guide.
 - **The crate version is the ABI version.** It is pinned in
   `crates/calib-targets-ffi/Cargo.toml` independently of the Rust workspace
   release and gets a major bump on every struct-layout or exported-symbol
-  break (the manifest comment lists each break). `ct_version_string()` returns
-  it, and the release-archive names and the CMake package version carry it.
+  break; the changelog names each. `ct_version_string()` returns it, and the
+  release-archive names and the CMake package version carry it.
   The CMake version file accepts any package version `>=` the requested one,
   so request an exact version if you need to pin an ABI major.
 - `calib-targets-ffi` is `publish = false`: there is no crates.io or
@@ -37,6 +37,7 @@ rationale is at the end of this guide.
 | Family | Functions |
 |---|---|
 | Library | `ct_version_string`, `ct_last_error_message` |
+| Corner config | `ct_chess_config_init_default` |
 | Chessboard | `ct_chessboard_params_init_default`, `ct_chessboard_detector_{create,destroy,detect,detect_all}` |
 | ChArUco | `ct_charuco_detector_{create,destroy,detect,diagnose_json}` |
 | Marker board | `ct_marker_board_detector_{create,destroy,detect,diagnose_json}` |
@@ -101,8 +102,8 @@ concatenated — slice it with each header's `corners_len`. It returns
 `CT_STATUS_OK` with zero components when nothing is found.
 
 **Configs.** `ct_chessboard_params_init_default` fills `ct_chessboard_params_t`
-with the Rust defaults; the ChESS front-end (`ct_chess_config_t`) has no init
-helper and must be filled explicitly (see the quickstart).
+and `ct_chess_config_init_default` fills `ct_chess_config_t` with the Rust
+defaults. The params of the other boards have no such function.
 
 **Diagnostics JSON.** Detection results are always typed C structs. The
 ChArUco, marker-board, and PuzzleBoard detectors additionally expose
@@ -206,7 +207,7 @@ the [quickstart](./cmake-consumer-quickstart.md). On Windows, put
 ```bash
 cargo run -p calib-targets-ffi --features generate-header --bin generate-ffi-header -- --check
 cargo test -p calib-targets-ffi --test native_consumer_smoke -- --nocapture
-cargo test -p calib-targets-ffi --test cmake_consumer_smoke -- --nocapture
+cargo test -p calib-targets-ffi --test cmake_consumer_smoke -- --ignored --nocapture
 cargo test -p calib-targets-ffi --features package-archive --test release_archive_smoke -- --ignored --nocapture
 ```
 

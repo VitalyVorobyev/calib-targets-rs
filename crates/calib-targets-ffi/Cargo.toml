@@ -2,7 +2,7 @@
 name = "calib-targets-ffi"
 # Version pinned (not inherited) because the C ABI evolves independently of the
 # Rust crates: any change of a struct's layout or of an exported symbol is a new
-# major version. CHANGELOG.md and docs/ffi/README.md say what changed in each.
+# major version. CHANGELOG.md says what changed in each.
 version = "7.0.0"
 description = "C ABI scaffold for calib-targets"
 edition.workspace = true
