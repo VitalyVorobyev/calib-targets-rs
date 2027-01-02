@@ -133,11 +133,9 @@ trait MatchSink {
         _samples: &[Option<CellSamples>],
         _matrix: &ScoreMatrix,
         _alignment: &GridAlignment,
-        _cfg: &BoardMatchConfig,
     ) {
     }
-    /// The chosen hypothesis's evidence did not exceed what the best of the
-    /// competing hypotheses reaches by chance.
+    /// The chosen hypothesis's evidence is within reach of a chance match.
     fn reject_chance(&mut self, _evidence: f32, _chance_level: f32) {}
     /// The chosen-vs-runner-up margin fell below the acceptance gate.
     fn reject_margin(&mut self, _margin: f32, _required: f32) {}
@@ -217,12 +215,12 @@ fn match_board_core<S: MatchSink>(
     // corner) onto its board cell. Emission and diagnostics look markers up
     // by cell; the corner-mapping stage needs the corner alignment below.
     let cell_align = hypothesis_to_alignment(&best);
-    sink.fill_cells_and_expected(board, cells, &samples, &matrix, &cell_align, cfg);
+    sink.fill_cells_and_expected(board, cells, &samples, &matrix, &cell_align);
 
-    // Significance before uniqueness: a placement no better than the best
-    // chance placement is not evidence of the board, however far it stands
-    // above the runner-up.
-    if best.score <= chance_level {
+    // Significance before uniqueness: a placement that random codes could match
+    // as well is not evidence of the board, however far it stands above the
+    // runner-up.
+    if best.score < chance_level {
         sink.reject_chance(best.score, chance_level);
         return None;
     }

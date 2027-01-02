@@ -133,14 +133,17 @@ per-marker pixel area.
 The detector uses a single **board-level matcher**: it scores each
 per-cell soft-bit log-likelihood against every candidate
 `(D4 rotation, integer translation)` board hypothesis, picks the
-maximum-likelihood placement, and accepts it only when its evidence
-exceeds what the best of the searched placements reaches by chance and the
-chosen-vs-runner-up margin clears `alignment_min_margin`. Precision is
-guaranteed by construction — markers are re-emitted under the chosen
-hypothesis, so a decoded marker can never disagree with the alignment it
-was matched against. The soft-bit formulation makes it robust on blurred,
+maximum-likelihood placement, and accepts it only when the
+chosen-vs-runner-up margin clears `alignment_min_margin` and a board with
+random codes would score as well on the same cells with probability below
+one in a million, counted over all placements tried. A single 4×4 marker
+never suffices. The soft-bit formulation makes it robust on blurred,
 tiny-marker, and large-board inputs where a hard per-cell threshold
 decode would drop cells.
+
+Another board of the same dictionary can still be labelled if the visible
+part also occurs on the configured one: use different dictionaries or id
+ranges for boards that share a scene.
 
 See the [book chapter][book-chapter] for the full parameter documentation.
 

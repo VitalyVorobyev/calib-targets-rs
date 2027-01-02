@@ -65,6 +65,8 @@ Output types are standardised in `calib-targets-core` as `TargetDetection`
 with `LabeledCorner` values. The chessboard layer's labelling carries the
 **precision contract** every target inherits: wrong `(i, j)` labels are
 unrecoverable for downstream calibration, so the grid stage may *fail to
-detect* a corner but must never deliver a wrong label. Higher-level crates
+detect* a corner but must never deliver a wrong label. The IDs that a decoder
+adds need a test of their own: a ChArUco fragment, for example, gets IDs only if
+[chance would hardly explain its markers](algo_charuco_alignment.md). Higher-level crates
 enrich that output with additional metadata (marker detections, rectified
 views, per-corner IDs).

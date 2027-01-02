@@ -35,6 +35,9 @@ cargo test --workspace --all-features
 cargo run -p calib-targets-bench --release --bin bench -- check --dataset public
 cargo run -p calib-targets-bench --release --bin bench -- check --dataset private
 
+# No wrong ChArUco ids on a few hundred rendered boards with small squares
+cargo test -p calib-targets-bench --release --test charuco_wrong_ids -- --ignored
+
 # Private dataset test gates (slow, ignored by default). ChArUco's suites read
 # self-consistency wrong-ids through the opt-in diagnostics channel. Set
 # CALIB_CHESSBOARD_PRIVATE_DATASET to the directory of the chessboard dataset.
