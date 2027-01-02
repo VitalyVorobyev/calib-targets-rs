@@ -1,8 +1,10 @@
-//! Per-cell homography rectification, 3×3 neighborhood averaging, and Otsu
-//! thresholding helpers.
+//! Per-cell homography rectification, averaging over printed bits or 3×3
+//! neighborhoods, and Otsu thresholding helpers.
 
 use crate::threshold::otsu_threshold_from_samples;
-use calib_targets_core::{cell_rect_corners_at, homography_from_4pt, Coord, GrayImageView};
+use calib_targets_core::{
+    cell_rect_corners_at, homography_from_4pt, sample_bilinear_fast, Coord, GrayImageView,
+};
 use nalgebra::Point2;
 
 use super::{MarkerCell, ScanDecodeConfig};
@@ -23,7 +25,8 @@ pub struct CellSamples {
     pub bits_per_side: usize,
     /// Border ring width, in cells (matches [`ScanDecodeConfig::border_bits`]).
     pub border_bits: usize,
-    /// Row-major mean-of-3x3 intensity per grid cell, `cells_per_side²` values.
+    /// Row-major mean intensity over the printed area of each grid cell,
+    /// `cells_per_side²` values.
     pub mean_grid: Vec<u8>,
     /// Otsu threshold computed from dense interior samples; in `[0, 255]`.
     pub otsu_threshold: u8,
@@ -68,8 +71,12 @@ pub(super) fn is_border_cell(cx: usize, cy: usize, cells: usize, border: usize) 
 /// Sample a rectified per-cell intensity grid from an image using a cell
 /// quad, without decoding any marker id.
 ///
-/// Returns `None` if the cell is smaller than the minimum decode side, or if
-/// the homography / bit count is invalid.
+/// Each value is the mean over the area the grid cell covers in the image. A
+/// window of a fixed number of pixels would read the neighbouring bits as well
+/// once a bit is smaller than the window.
+///
+/// Returns `None` if the cell is smaller than the minimum decode side, if the
+/// homography / bit count is invalid, or if the marker leaves the image.
 pub fn sample_cell(
     image: &GrayImageView<'_>,
     cell: &MarkerCell,
@@ -81,24 +88,17 @@ pub fn sample_cell(
     let cell_rect = cell_rect_corners_at(Coord::new(0, 0), px_per_square);
     let h = homography_from_4pt(&cell_rect, &cell.corners_img)?;
 
-    let mut mean_grid = Vec::with_capacity(grid.points.len());
-    for p in &grid.points {
-        let q = h.apply(*p);
-        let v = sample_mean_3x3(image, q.x, q.y)?;
-        mean_grid.push(v);
-    }
-
+    let fine = grid.cells * THRESH_SUBDIV;
+    let mut sums = vec![0.0f32; grid.cells * grid.cells];
     let mut thr_samples = Vec::with_capacity(grid.threshold_points.len());
-    for p in &grid.threshold_points {
-        let q = h.apply(*p);
-        if let Some(v) = sample_mean_3x3(image, q.x, q.y) {
-            thr_samples.push(v);
-        }
+    for (i, p) in grid.threshold_points.iter().enumerate() {
+        let v = sample_inside(image, h.apply(*p))?;
+        let (cx, cy) = (i % fine / THRESH_SUBDIV, i / fine / THRESH_SUBDIV);
+        sums[cy * grid.cells + cx] += v;
+        thr_samples.push(v.round() as u8);
     }
-    if thr_samples.is_empty() {
-        // fall back to the mean grid itself to keep otsu well-defined
-        thr_samples.extend_from_slice(&mean_grid);
-    }
+    let per_cell = (THRESH_SUBDIV * THRESH_SUBDIV) as f32;
+    let mean_grid: Vec<u8> = sums.iter().map(|s| (s / per_cell).round() as u8).collect();
     let otsu = otsu_threshold_from_samples(&thr_samples);
 
     let cells = grid.cells;
@@ -135,6 +135,9 @@ pub fn sample_cell(
 }
 
 pub(super) const MIN_SIDE_PX: f32 = 12.0;
+
+/// Threshold samples along each side of a grid cell.
+const THRESH_SUBDIV: usize = 3;
 
 pub(super) struct SampleGrid {
     pub(super) cells: usize,
@@ -192,7 +195,6 @@ impl SampleGrid {
 }
 
 fn build_threshold_points(start: f32, side: f32, cells: usize) -> Vec<Point2<f32>> {
-    const THRESH_SUBDIV: usize = 3;
     let grid = (cells * THRESH_SUBDIV).max(cells);
     let step = side / grid as f32;
     let mut points = Vec::with_capacity(grid * grid);
@@ -205,6 +207,13 @@ fn build_threshold_points(start: f32, side: f32, cells: usize) -> Vec<Point2<f32
         }
     }
     points
+}
+
+/// Bilinear sample, or `None` where it would need a pixel outside the image.
+fn sample_inside(img: &GrayImageView<'_>, p: Point2<f32>) -> Option<f32> {
+    let inside =
+        p.x >= 0.0 && p.y >= 0.0 && p.x + 1.0 < img.width as f32 && p.y + 1.0 < img.height as f32;
+    inside.then(|| sample_bilinear_fast(img, p.x, p.y))
 }
 
 pub(super) fn sample_mean_3x3(img: &GrayImageView<'_>, x: f32, y: f32) -> Option<u8> {

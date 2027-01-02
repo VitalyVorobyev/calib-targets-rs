@@ -105,6 +105,45 @@ fn scan_decode_rectified_single_cell() {
     assert_eq!(dets[0].hamming, 0);
 }
 
+/// Bits of two pixels: a window of three pixels around each would read its
+/// neighbours, which all have the other colour in this pattern.
+#[test]
+fn small_bits_are_read_without_their_neighbours() {
+    let (bits, cell_px, margin) = (4, 2, 3);
+    let checkerboard = 0b1010_0101_1010_0101;
+    let marker = build_marker_image(checkerboard, bits, 1, cell_px);
+    let side = marker.width + 2 * margin;
+    let mut data = vec![255u8; side * side];
+    for (y, row) in marker.data.chunks_exact(marker.width).enumerate() {
+        let start = (y + margin) * side + margin;
+        data[start..start + marker.width].copy_from_slice(row);
+    }
+    let view = GrayImageView {
+        width: side,
+        height: side,
+        data: &data,
+    };
+    // Pixel centres are at integers, so the marker starts half a pixel earlier.
+    let lo = margin as f32 - 0.5;
+    let hi = lo + marker.width as f32;
+    let cell = MarkerCell::new(
+        Coord::new(0, 0),
+        [(lo, lo), (hi, lo), (hi, hi), (lo, hi)].map(|(x, y)| Point2::new(x, y)),
+    );
+    let cfg = ScanDecodeConfig::default().with_inset_frac(0.0);
+
+    let samples = sample_cell(&view, &cell, 60.0, &cfg, bits).expect("inside the image");
+    assert_eq!(samples.border_black_fraction, 1.0);
+    for k in 0..bits * bits {
+        let mean = samples.mean_grid[(1 + k / bits) * samples.cells_per_side + 1 + k % bits];
+        if (checkerboard >> k) & 1 == 1 {
+            assert!(mean < 64, "black bit {k} reads {mean}");
+        } else {
+            assert!(mean > 191, "white bit {k} reads {mean}");
+        }
+    }
+}
+
 #[test]
 fn sample_mean_3x3_clamped_replicates_edge_pixels() {
     let data = vec![240u8; 4 * 4];

@@ -173,13 +173,15 @@ pub enum RejectReason {
     EmptyBoard,
     /// No valid board translation could be enumerated.
     TranslationWindowEmpty,
-    /// The chosen hypothesis's evidence did not exceed the chance level: the
-    /// evidence the best of the competing hypotheses reaches on cells that say
-    /// nothing about the board (`ln` of their number).
+    /// The chosen hypothesis's evidence did not reach the chance level: the
+    /// evidence that a board with random codes exceeds on the same cells with
+    /// a probability of at most one in a million, over all competing
+    /// hypotheses.
     EvidenceAtChance {
         /// The chosen hypothesis's evidence (nats).
         evidence: f32,
-        /// The chance level it had to exceed (nats).
+        /// The chance level it had to reach (nats). Negative where many bits
+        /// contradict every code.
         chance_level: f32,
     },
     /// The chosen-vs-runner-up margin fell below the acceptance gate.

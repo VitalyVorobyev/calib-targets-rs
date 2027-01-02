@@ -25,6 +25,9 @@ pub(super) struct ScoreMatrix {
     pub(super) num_markers: usize,
     pub(super) scores: Vec<f32>,
     pub(super) weights: Vec<f32>,
+    /// Log-likelihood of each interior bit of each cell, `bits²` per cell in
+    /// code order: `[if the code has it clear, if it has it set (black)]`.
+    bit_scores: Vec<[f32; 2]>,
     /// Slot → dictionary id, in `iter_marker_positions` order. Diagnostics-only
     /// (the production scoring path indexes by slot directly): retained on the
     /// matrix only to label a cell's best match in `best_match_for_cell`.
@@ -78,6 +81,13 @@ impl ScoreMatrix {
         self.score(cell, marker, rot) - self.null_score
     }
 
+    /// The [`Self::bit_scores`] of one cell.
+    #[inline]
+    pub(super) fn cell_bits(&self, cell: usize) -> &[[f32; 2]] {
+        let n = self.bit_scores.len() / self.weights.len();
+        &self.bit_scores[cell * n..(cell + 1) * n]
+    }
+
     /// The largest [`Self::evidence`] any cell can carry: every bit read
     /// with certainty as the marker expects it, `bits² · ln 2`.
     #[inline]
@@ -129,6 +139,7 @@ pub(super) fn build_score_matrix(
     let n_interior = bits * bits;
     let mut scores = vec![f32::NEG_INFINITY; num_cells * num_markers * 4];
     let mut weights = vec![0.0f32; num_cells];
+    let mut bit_scores = vec![[0.0f32; 2]; num_cells * n_interior];
 
     for (ci, maybe) in samples.iter().enumerate() {
         let Some(s) = maybe else {
@@ -140,40 +151,23 @@ pub(super) fn build_score_matrix(
         let thresh = s.otsu_threshold as f32;
         let slope_over_255 = cfg.bit_likelihood_slope / 255.0;
 
-        // Per-cell bit log-likelihood table. A bit's contribution to a cell's
-        // score depends only on its sampled mean and whether the candidate code
-        // expects the bit *set* (`ll_set`) or *clear* (`ll_clear`) — not on which
-        // marker the code belongs to. Precomputing both outcomes once per cell
-        // turns the per-marker × per-rotation inner loop into a table lookup +
-        // add, removing the `O(markers × 4 × bits²)` `log_sigmoid` evaluations
-        // that dominate decode on large boards / large dictionaries. Bit-exact:
-        // each term and the summation order are identical to the direct
-        // per-bit evaluation (`ll_set[k]` is the old `expected == 1` branch,
-        // `ll_clear[k]` the `expected == 0` branch).
-        let mut ll_set = vec![0.0f32; n_interior];
-        let mut ll_clear = vec![0.0f32; n_interior];
-        for by in 0..bits {
-            for bx in 0..bits {
-                let cx = border + bx;
-                let cy = border + by;
-                let mean = s.mean_grid[cy * cells_per_side + cx] as f32;
-                let signed = slope_over_255 * (thresh - mean);
-                let k = by * bits + bx;
-                ll_set[k] = log_sigmoid(signed).max(cfg.per_bit_floor);
-                ll_clear[k] = log_sigmoid(-signed).max(cfg.per_bit_floor);
-            }
+        // A bit's contribution depends only on its sampled mean and on whether
+        // the code has it set, not on which marker the code belongs to. Both
+        // outcomes are computed once per cell, so the loop over markers and
+        // rotations below is a table lookup and an add.
+        let bits_of_cell = &mut bit_scores[ci * n_interior..(ci + 1) * n_interior];
+        for (k, bit) in bits_of_cell.iter_mut().enumerate() {
+            let mean = s.mean_grid[(border + k / bits) * cells_per_side + border + k % bits] as f32;
+            let signed = slope_over_255 * (thresh - mean);
+            *bit = [-signed, signed].map(|x| log_sigmoid(x).max(cfg.per_bit_floor));
         }
 
         for (slot, codes) in rotated_codes.iter().enumerate() {
             for rot in 0..4u8 {
                 let code = codes[rot as usize];
                 let mut total = 0.0f32;
-                for k in 0..n_interior {
-                    total += if (code >> k) & 1 == 1 {
-                        ll_set[k]
-                    } else {
-                        ll_clear[k]
-                    };
+                for (k, bit) in bits_of_cell.iter().enumerate() {
+                    total += bit[(code >> k) as usize & 1];
                 }
                 scores[ci * num_markers * 4 + slot * 4 + rot as usize] = total;
             }
@@ -184,6 +178,7 @@ pub(super) fn build_score_matrix(
         num_markers,
         scores,
         weights,
+        bit_scores,
         #[cfg(feature = "diagnostics")]
         marker_ids,
         id_to_slot,

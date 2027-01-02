@@ -56,30 +56,78 @@ pub(super) struct Selection {
     pub(super) chance_level: f32,
 }
 
-/// The evidence the best of `competing` placements reaches on cells that say
-/// nothing about the board: `ln(competing)`. The chosen placement must exceed
-/// it.
+/// Largest accepted probability that a board placement is a chance match.
 ///
-/// A placement's evidence is the log of a likelihood ratio `Λ` of its markers
-/// against random bits. On a cell whose content is unrelated to the marker a
-/// placement expects, `E[Λ] = 1` (each expected bit is as likely set as clear,
-/// whatever the cell shows, and the per-bit factors average to 1), so by
-/// Markov's inequality one placement reaches `ln Λ ≥ t` with probability at
-/// most `e^{−t}`, and the best of `competing` placements with probability at
-/// most `competing · e^{−t}` (union bound). Requiring the winner to clear
-/// `ln(competing)` therefore keeps the expected number of chance placements
-/// that score as well as it below one.
+/// A wrong placement puts a wrong id on every corner of the component, and a
+/// calibration cannot recover from that; a refused one costs the corners of a
+/// small fragment. So the bound is set where a wrong one is not expected in
+/// any realistic number of images. It costs `ln 10⁶ = 13.8` nats of evidence:
+/// one 4×4 marker carries at most `16 ln 2 = 11.1`, two carry enough.
+const MAX_CHANCE_PROBABILITY: f64 = 1e-6;
+
+/// The evidence the chosen placement must reach: a board with *random* codes
+/// reaches it on the same cells, in any of `competing` placements, with
+/// probability at most [`MAX_CHANCE_PROBABILITY`].
 ///
-/// Accepting the best placement on `evidence > 0` alone would be the test for
-/// a single placement fixed in advance; the matcher instead keeps the maximum
-/// over every placement it scores, and a maximum over hundreds of chance
-/// scores can sit several nats above zero. A cell of blurred texture read as
-/// a marker with three bits wrong scored 4.6 nats among 252 placements
-/// (`ln 252 = 5.5`) on the frame that exposed this, and on a small grid
-/// component it was the only evidence there was. With one competing
-/// placement the level is `0`, the single-placement test.
-fn chance_level(competing: usize) -> f32 {
-    (competing.max(1) as f32).ln()
+/// With random codes every expected bit is a fair coin. The evidence of one
+/// placement is then a sum of independent terms, one per bit, each either
+/// `clear` or `set` (`bits`), and Chernoff's bound holds for every `θ > 0`:
+///
+/// ```text
+/// ln P(evidence ≥ t) ≤ K(θ) − θ t,    K(θ) = Σ ln((e^{θ clear} + e^{θ set}) / 2)
+/// ```
+///
+/// A union bound over the competing placements adds `ln(competing)`. Solving
+/// for `t` gives `(K(θ) + ln(competing / p)) / θ`, and the smallest value over
+/// a grid of `θ` is the level. It follows the readings: cells whose bits
+/// contradict *any* code score low for random codes too, so there the level
+/// drops, even below zero.
+///
+/// The bound for `θ = 1` is Markov's: there `K` is zero, and the level is
+/// `ln(competing / p)` whatever the cells read. Evidence above that needs no
+/// further test, which settles all but small or badly read components.
+fn chance_level(evidence: f32, competing: usize, bits: impl FnOnce() -> Vec<[f32; 2]>) -> f32 {
+    let needed = (competing.max(1) as f64 / MAX_CHANCE_PROBABILITY).ln();
+    if f64::from(evidence) >= needed {
+        return needed as f32;
+    }
+    let bits = bits();
+    (-20..=12)
+        .map(|k| {
+            let theta = 2f64.powf(f64::from(k) / 4.0);
+            let log_mean: f64 = bits
+                .iter()
+                .map(|&[clear, set]| {
+                    let (lo, hi) = (f64::from(clear.min(set)), f64::from(clear.max(set)));
+                    theta * hi + (theta * (lo - hi)).exp().ln_1p() - std::f64::consts::LN_2
+                })
+                .sum();
+            (log_mean + needed) / theta
+        })
+        .fold(f64::INFINITY, f64::min) as f32
+}
+
+/// The evidence of every bit of the cells `h` expects a marker in, as
+/// `[if the expected code has it clear, if it has it set]`.
+fn bit_evidence(
+    board: &CharucoBoard,
+    cells: &[MarkerCell],
+    matrix: &ScoreMatrix,
+    h: &DiagHypothesis,
+) -> Vec<[f32; 2]> {
+    let alignment = hypothesis_to_alignment(h);
+    let expects_marker = |cell: &MarkerCell| board.marker_id_at(alignment.apply(cell.gc)).is_some();
+    (0..cells.len())
+        .filter(|&ci| matrix.weights[ci] > 0.0 && expects_marker(&cells[ci]))
+        .flat_map(|ci| {
+            let w = matrix.weights[ci];
+            let evidence = move |ll: f32| w * (ll + std::f32::consts::LN_2);
+            matrix
+                .cell_bits(ci)
+                .iter()
+                .map(move |bit| bit.map(evidence))
+        })
+        .collect()
 }
 
 /// How decisively `best` beats the runner-up: the evidence gap between them
@@ -171,7 +219,9 @@ pub(super) fn enumerate_hypotheses(
         runner_up,
         total,
         margin: margin(best.score, best_capacity, runner_up.map(|h| h.score)),
-        chance_level: chance_level(competing),
+        chance_level: chance_level(best.score, competing, || {
+            bit_evidence(board, cells, matrix, &best)
+        }),
     })
 }
 
@@ -371,56 +421,123 @@ mod tests {
         assert!(margin(100.0, 110.0, Some(-20.0)) > 1.0);
     }
 
-    /// One cell is all a small grid component may offer. Read cleanly it
-    /// places the board; read as a marker with three of its sixteen bits
-    /// wrong at low contrast — what blurred texture next to a marker reads
-    /// as — it is no better than the best of the placements a cell of random
-    /// bits would support, and the board is not placed on it.
+    fn large_board() -> CharucoBoard {
+        CharucoBoard::new(CharucoBoardSpec::new(
+            24,
+            17,
+            1.0,
+            0.75,
+            builtins::DICT_4X4_250,
+        ))
+        .expect("valid board")
+    }
+
+    /// Match a small grid component to `board`: the cells and what each shows.
+    fn select(board: &CharucoBoard, component: &[([i32; 2], CellSamples)]) -> Selection {
+        let (cells, samples): (Vec<_>, Vec<_>) = component
+            .iter()
+            .map(|([u, v], s)| {
+                let corners = [Point2::new(0.0, 0.0); 4];
+                let cell = MarkerCell::new(Coord::new(*u, *v), corners);
+                (cell, Some(s.clone()))
+            })
+            .unzip();
+        let matrix =
+            build_score_matrix(board, &samples, &BoardMatchConfig::default()).expect("matrix");
+        enumerate_hypotheses(board, &cells, &matrix).expect("hypotheses")
+    }
+
+    /// One 4×4 marker, however well it is read, does not place the board: its
+    /// 16 bits match one of the hundreds of placements by chance with a
+    /// probability of the order of `N / 2¹⁶`, far above one in a million. A
+    /// second marker settles it.
     #[test]
-    fn a_single_cell_places_the_board_only_above_chance() {
-        let board = CharucoBoard::new(
-            CharucoBoardSpec::new(6, 6, 1.0, 0.75, builtins::DICT_4X4_50)
-                .with_marker_layout(MarkerLayout::OpenCvCharuco),
-        )
-        .expect("valid board");
-        let code = board.spec().dictionary.codes()
-            [board.marker_id_at(Coord::new(1, 0)).expect("marker square") as usize];
-        let cells = [MarkerCell::new(
-            Coord::new(0, 0),
-            [Point2::new(0.0, 0.0); 4],
-        )];
-        let select = |samples: CellSamples| {
-            let matrix = build_score_matrix(&board, &[Some(samples)], &BoardMatchConfig::default())
-                .expect("matrix");
-            enumerate_hypotheses(&board, &cells, &matrix).expect("hypotheses")
+    fn one_perfect_4x4_marker_is_refused_and_two_are_accepted() {
+        let board = large_board();
+        let marker_at = |u, v| {
+            let id = board.marker_id_at(Coord::new(u, v)).expect("marker square");
+            marker_samples(board.spec().dictionary.codes()[id as usize], 100)
         };
-
-        let clean = select(marker_samples(code, 40));
+        let one = select(&board, &[([0, 0], marker_at(5, 4))]);
         assert!(
-            clean.best.score > clean.chance_level,
-            "a cleanly read marker must clear the chance level: {} vs {}",
-            clean.best.score,
-            clean.chance_level
+            one.best.score < one.chance_level,
+            "{} vs {}",
+            one.best.score,
+            one.chance_level
         );
 
-        let misread = select(marker_samples(code ^ 0b1000_0100_0001, 6));
-        assert!(
-            misread.best.score > 0.0,
-            "the misread cell still favours some marker over random bits"
+        let two = select(
+            &board,
+            &[([0, 0], marker_at(5, 4)), ([1, 1], marker_at(6, 5))],
         );
+        assert_eq!((two.best.rotation, two.best.translation), (0, [5, 4]));
         assert!(
-            misread.best.score <= misread.chance_level,
-            "a three-bit misread at low contrast must not clear the chance level: {} vs {}",
-            misread.best.score,
-            misread.chance_level
+            two.best.score >= two.chance_level,
+            "{} vs {}",
+            two.best.score,
+            two.chance_level
         );
     }
 
+    /// A plain black square reads like a marker with few white bits. Three of
+    /// them in a small component support some placement with more evidence than
+    /// `ln N`, what one placement in `N` reaches by chance, and the board is
+    /// still not placed on them.
     #[test]
-    fn chance_level_is_the_log_of_the_competing_placements() {
-        assert_eq!(chance_level(1), 0.0);
-        assert_eq!(chance_level(0), 0.0);
-        assert!((chance_level(252) - 252f32.ln()).abs() < 1e-6);
+    fn three_black_squares_are_refused() {
+        let black = || marker_samples(0xFFFF, 8);
+        let found = select(
+            &large_board(),
+            &[([0, 0], black()), ([1, 1], black()), ([2, 0], black())],
+        );
+        assert!(
+            found.best.score > (found.total as f32).ln(),
+            "the squares must resemble markers: {}",
+            found.best.score
+        );
+        assert!(
+            found.best.score < found.chance_level,
+            "{} vs {}",
+            found.best.score,
+            found.chance_level
+        );
+    }
+
+    /// Against the exact tail. 48 bits read with certainty: each agrees with a
+    /// random code with probability ½, so the number of mismatches is binomial.
+    #[test]
+    fn chance_level_bounds_the_exact_probability() {
+        let (bits, competing) = (48u32, 1000usize);
+        let (agree, differ) = (std::f32::consts::LN_2, std::f32::consts::LN_2 - 6.0);
+        let level = chance_level(0.0, competing, || vec![[agree, differ]; bits as usize]);
+        let evidence =
+            |mismatches: u32| (bits - mismatches) as f32 * agree + mismatches as f32 * differ;
+        // Chance that any of the competing placements has at most this many.
+        let chance = |mismatches: u32| {
+            let mut ways = 1.0f64;
+            let mut sum = 1.0f64;
+            for k in 0..mismatches {
+                ways *= f64::from(bits - k) / f64::from(k + 1);
+                sum += ways;
+            }
+            competing as f64 * sum / 2f64.powi(bits as i32)
+        };
+        let accepted = (0..bits)
+            .take_while(|&m| evidence(m) >= level)
+            .last()
+            .expect("a perfect read is accepted");
+        assert!(chance(accepted) <= MAX_CHANCE_PROBABILITY);
+        assert!(
+            chance(accepted + 2) > MAX_CHANCE_PROBABILITY,
+            "the bound wastes evidence: accepts only {accepted} mismatches"
+        );
+    }
+
+    /// Evidence above Markov's bound needs no look at the bits.
+    #[test]
+    fn strong_evidence_skips_the_bits() {
+        let level = chance_level(1000.0, 252, || unreachable!("bits are not needed"));
+        assert!((level - (252e6f32).ln()).abs() < 1e-4);
     }
 
     #[test]

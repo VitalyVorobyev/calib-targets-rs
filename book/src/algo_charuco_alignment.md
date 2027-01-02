@@ -61,17 +61,28 @@ consistent with *all* the sampled cells at once.
    best is accepted; failing either, detection is **rejected rather than
    mislabelled**.
 
-   - *Above chance.* The best placement's evidence must exceed `ln N`, where
-     `N` counts the placements that expect a marker in at least one cell.
-     Evidence is the log of a likelihood ratio against random bits; on cells
-     unrelated to the markers a placement expects, that ratio averages 1, so
-     a single placement reaches evidence `t` by chance with probability at
-     most `e^{−t}` and the best of `N` with probability at most `N · e^{−t}`.
-     Below `ln N` the winner is no stronger than the best of the placements a
-     cell of random bits supports. This is what refuses a small grid
-     component whose only "marker" is blurred texture read with a few bits
-     wrong: one such cell favours *some* of the board's markers over random
-     bits, and accepting any positive evidence would place the board on it.
+   - *Above chance.* A placement is accepted only if a board with random
+     codes would score as well on the same cells with probability below one
+     in a million, counted over all placements tried. A grid fragment of two
+     or three cells needs this test: among hundreds of placements some marker
+     always resembles what the cells show, and a plain black square reads like
+     a marker with few white bits.
+
+     With random codes every expected bit is a fair coin, so the evidence is
+     a sum of independent terms, `aₖ` if bit `k` is expected black and `bₖ` if
+     white. Chernoff's inequality bounds its tail for every `θ > 0`:
+
+     `ln P(evidence ≥ t) ≤ Σₖ ln((e^{θaₖ} + e^{θbₖ}) / 2) − θt`.
+
+     The matcher takes the best `θ` of a fixed grid and adds `ln N` for the `N`
+     placements that expect a marker in at least one cell; the sum must not
+     exceed `ln 10⁻⁶ = −13.8`. A single 4×4 marker never suffices: read
+     perfectly it carries `16 · ln 2 = 11.1`. Two do.
+
+     The test guards against chance, not against a second board. Another board
+     of the same dictionary can still be labelled if the visible part also
+     occurs on the configured one: use different dictionaries or id ranges for
+     boards that share a scene.
    - *Unique.* The margin `(best − runner-up) / Σᵢ wᵢ · bits² · ln 2`, the
      evidence gap as a share of the evidence the best placement's cells could
      carry, must clear `alignment_min_margin` — heavy bit noise or a
@@ -130,9 +141,8 @@ A final **corner validation** pass checks each detected corner against its
 marker-predicted seed; a corner that deviates beyond
 `corner_validation_threshold_rel × px_per_square` triggers a
 marker-constrained redetection or is dropped. This is the marker-aware
-half of ChArUco's precision: the chessboard layer already guarantees no
-wrong `(i, j)` labels, and marker-ID consistency guards the ID assignment
-on top.
+half of ChArUco's precision: the chessboard layer checks the `(i, j)`
+labels, and the chance and margin gates guard the placement on the board.
 
 ## Why marker-anchored, not grid-only
 

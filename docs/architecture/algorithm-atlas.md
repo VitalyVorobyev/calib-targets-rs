@@ -151,7 +151,7 @@ handed. `aruco/src/scan/` is one cohesive scanner (`mod.rs` decodes, `sample.rs`
 | Algorithm | Home | In → Out | Computes | Status |
 |---|---|---|---|---|
 | Dictionary lookup | `aruco dictionary.rs` | dict id → code + metadata | Embedded ArUco/AprilTag code tables. | ✅ |
-| Cell warp + bit sample | `aruco scan/sample.rs::sample_cell` | cell quad + image → grid samples | Homography-warp the cell, sample a mean grid. | ✅ |
+| Cell warp + bit sample | `aruco scan/sample.rs::sample_cell` | cell quad + image → grid samples | Homography-warp the cell, take the mean over each printed bit. | ✅ |
 | Otsu threshold (+ multi-threshold) | `aruco threshold.rs` | samples → binary bits | Otsu binarisation with multi-threshold fallback. | ✅ |
 | Hamming match | `aruco matcher.rs::match_code` | observed code → (id, rotation, hamming) | Brute-force XOR+popcount over all 4 rotations of all codes. | ✅ |
 | Border score + detection build | `aruco scan/mod.rs::build_detection` | samples + match → `MarkerDetection` | Border-ring confidence + assemble typed detection. | ✅ |
@@ -167,7 +167,7 @@ with its alignment. Deep dive:
 
 | Algorithm | Home | In → Out | Computes | Status |
 |---|---|---|---|---|
-| Board-level hypothesis matcher (soft-LL) | `charuco detector/board_match/diagnostics.rs::match_board_diag` | cells + image → markers + alignment | Dense (cell×id×rotation) soft-bit log-likelihood; enumerate D4×translation; pick max-score with margin gate; re-emit markers under the chosen hypothesis. | ✅ **sole matcher** |
+| Board-level hypothesis matcher (soft-LL) | `charuco detector/board_match/diagnostics.rs::match_board_diag` | cells + image → markers + alignment | Dense (cell×id×rotation) soft-bit log-likelihood; enumerate D4×translation; pick max-score with chance gate (Chernoff bound against random codes) and margin gate; re-emit markers under the chosen hypothesis. | ✅ **sole matcher** |
 | Marker-cell enumeration | `charuco detector/marker_sampling.rs::build_marker_cells` | corner map → 4-corner cells | Enumerate complete grid squares to decode. | ✅ |
 | Grid smoothing (opt) | `charuco detector/grid_smoothness.rs::smooth_grid_corners` | corners + image → refined | Per-corner ChESS re-detect to tighten the grid. | ✅ |
 | Corner-ID assignment | `charuco detector/corner_mapping.rs::map_charuco_corners` | corners + alignment → `CharucoCorner`s | Map grid→board coords, look up charuco id, dedup per cell. | ✅ |

@@ -22,8 +22,8 @@ board grid. Two paths supply that:
   rectified image of the board, then scan a regular grid of cells.
 - **Per-cell scan** (`scan_decode_markers_in_cells`) — pass a list of
   per-cell image quads and decode each cell directly, with no full-image
-  warp. This is the path the ChArUco detector drives; the work is
-  proportional to the number of valid cells and parallelises trivially.
+  warp. The work is proportional to the number of valid cells and
+  parallelises trivially.
 
 ## Bit sampling model
 
