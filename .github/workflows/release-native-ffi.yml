@@ -42,7 +42,7 @@ jobs:
         run: cargo test -p calib-targets-ffi --test native_consumer_smoke -- --nocapture
 
       - name: CMake consumer smoke
-        run: cargo test -p calib-targets-ffi --test cmake_consumer_smoke -- --nocapture
+        run: cargo test -p calib-targets-ffi --test cmake_consumer_smoke -- --ignored --nocapture
 
       - name: Release archive smoke
         run: cargo test -p calib-targets-ffi --features package-archive --test release_archive_smoke -- --ignored --nocapture

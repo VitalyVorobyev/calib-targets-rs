@@ -80,7 +80,7 @@ fn bench_all(c: &mut Criterion) {
         .iter()
         .filter_map(|(t, s, label)| {
             let snap = load_snap(*t, *s, upscale)?;
-            let corners = detect_corners(&gray_view(&snap), &cfg);
+            let corners = detect_corners(&gray_view(&snap), &cfg).unwrap();
             Some(((*label).to_string(), snap, corners))
         })
         .collect();
@@ -98,7 +98,7 @@ fn bench_all(c: &mut Criterion) {
         corners_group.bench_with_input(BenchmarkId::from_parameter(label), snap, |b, snap| {
             let view = gray_view(snap);
             b.iter(|| {
-                let out = detect_corners(&view, &cfg);
+                let out = detect_corners(&view, &cfg).unwrap();
                 criterion::black_box(out)
             });
         });

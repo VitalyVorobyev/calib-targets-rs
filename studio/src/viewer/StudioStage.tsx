@@ -11,7 +11,7 @@ import {
   type StageLayer,
   type StageView,
 } from "@vitavision/stage2d";
-import { Progress, cn } from "@vitavision/ui";
+import { Progress } from "@vitavision/ui";
 import { useCallback, useState, type ReactNode } from "react";
 
 import { imageUrl } from "../api/client";
@@ -30,15 +30,6 @@ export function useHoverText() {
   return { text, reporter };
 }
 
-/** A note over the image, on the same halo as the stage's own readout. */
-export function StageNote({ className, children }: { className?: string; children: string }) {
-  return (
-    <span className={cn("rounded-control bg-stage-halo px-1.5 py-0.5 text-[11px] text-stage-label", className)}>
-      {children}
-    </span>
-  );
-}
-
 export interface StudioStageProps {
   label: string;
   size: ImageSize;
@@ -50,7 +41,6 @@ export interface StudioStageProps {
   view?: StageView | null;
   onView?: (view: StageView) => void;
   onBackgroundClick?: () => void;
-  banner?: ReactNode;
   busy?: boolean;
   /** The stage layers: `TargetOverlay` and the studio's own sets. */
   children: ReactNode;
@@ -65,7 +55,6 @@ export function StudioStage({
   view: sharedView,
   onView: onSharedView,
   onBackgroundClick,
-  banner,
   busy,
   children,
 }: StudioStageProps) {
@@ -90,7 +79,6 @@ export function StudioStage({
           </StageToolbar>
         }
         readout={<StageReadout cursor={cursor} {...(hover === null ? {} : { extra: hover })} />}
-        banner={banner}
       >
         <ImageLayer src={imageUrl(label)} alt={label} />
         {children}

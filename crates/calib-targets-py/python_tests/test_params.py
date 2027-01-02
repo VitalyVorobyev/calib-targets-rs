@@ -1,5 +1,4 @@
 import json
-import math
 import subprocess
 import sys
 from pathlib import Path
@@ -85,182 +84,6 @@ def test_dict_inputs_are_rejected() -> None:
     )
     with pytest.raises(TypeError):
         calib_targets.detect_puzzleboard(_image(), params=puzzle_params, chess_cfg={"threshold": {"absolute": 15.0}})  # type: ignore[arg-type]
-
-
-def test_on_refiner_reject_round_trips_and_absent_is_drop() -> None:
-    ChessStrategyConfig = calib_targets.ChessStrategyConfig
-    OnRefinerReject = calib_targets.OnRefinerReject
-    cfg = ChessStrategyConfig(on_refiner_reject=OnRefinerReject.DROP)
-    assert "on_refiner_reject" not in cfg.to_dict()
-    assert ChessStrategyConfig.from_dict(cfg.to_dict()).on_refiner_reject == OnRefinerReject.DROP
-    keep = ChessStrategyConfig()
-    assert keep.on_refiner_reject == OnRefinerReject.KEEP_CENTER_OF_MASS
-    assert ChessStrategyConfig.from_dict(keep.to_dict()) == keep
-    with pytest.raises(ValueError, match="on_refiner_reject"):
-        ChessStrategyConfig.from_dict({"on_refiner_reject": "maybe"})
-
-
-def test_chess_config_default_matches_rust_shape() -> None:
-    # The default ``ChessConfig()`` must produce the exact wire shape
-    # that ``calib_targets::detect::default_chess_config()`` emits via
-    # ``serde_json``. Keep this hardcoded — if the Rust side renames a
-    # field or swaps a tagged variant, this test fails loudly.
-    cfg = calib_targets.ChessConfig()
-    expected = {
-        "strategy": {
-            "chess": {
-                "ring": "canonical",
-                "center_of_mass": {"radius": 2},
-                "on_refiner_reject": "keep_center_of_mass",
-            }
-        },
-        "threshold": 15.0,
-        "detection": {"nms_radius": 2, "min_cluster_size": 2},
-        "multiscale": "single_scale",
-        "upscale": "disabled",
-        "orientation_method": "ring_fit",
-        "merge_radius": 3.0,
-        "refiner": {
-            "saddle_point": {
-                "radius": 2,
-                "det_margin": 1e-3,
-                "max_offset": 1.5,
-                "min_abs_det": 1e-4,
-            }
-        },
-        "uncertainty": "off",
-    }
-    assert cfg.to_dict() == expected
-    assert calib_targets.ChessConfig.from_dict(expected).to_dict() == expected
-
-
-def test_chess_config_without_refiner_round_trips() -> None:
-    cfg = calib_targets.ChessConfig(refiner=None)
-    data = cfg.to_dict()
-    assert data["refiner"] is None
-    assert calib_targets.ChessConfig.from_dict(data) == cfg
-    # An absent key means no refiner, as in Rust.
-    del data["refiner"]
-    assert calib_targets.ChessConfig.from_dict(data) == cfg
-
-
-def test_chess_config_uncertainty_knobs_round_trip() -> None:
-    Uncertainty = calib_targets.Uncertainty
-    for uncertainty, wire in (
-        (Uncertainty.off(), "off"),
-        (Uncertainty.propagated(), {"propagated": {"noise": "estimate"}}),
-        (
-            Uncertainty.propagated(noise_sigma=2.5),
-            {"propagated": {"noise": {"known": 2.5}}},
-        ),
-    ):
-        cfg = calib_targets.ChessConfig(uncertainty=uncertainty)
-        data = cfg.to_dict()
-        assert data["uncertainty"] == wire
-        assert calib_targets.ChessConfig.from_dict(data) == cfg
-    # Optional on the wire (Rust `#[serde(default)]`); the default is off.
-    partial = calib_targets.ChessConfig.from_dict({"threshold": 15.0})
-    assert partial.uncertainty == Uncertainty.off()
-
-
-def test_uncertainty_is_validated_and_immutable() -> None:
-    Uncertainty = calib_targets.Uncertainty
-    for bad in (-1.0, math.nan, math.inf):
-        with pytest.raises(ValueError):
-            Uncertainty.propagated(noise_sigma=bad)
-    with pytest.raises(AttributeError):
-        Uncertainty.off().kind = "propagated"  # type: ignore[misc]
-
-
-def test_chess_config_rejects_moved_and_unknown_keys() -> None:
-    """chess-corners 2.0 config loaders reject unknown keys; so does Python."""
-    base = calib_targets.ChessConfig().to_dict()
-    with pytest.raises(ValueError, match="moved in chess-corners 2.0"):
-        calib_targets.ChessConfig.from_dict({**base, "noise_sigma": 2.0})
-    with pytest.raises(ValueError, match="moved in chess-corners 2.0"):
-        calib_targets.ChessStrategyConfig.from_dict(
-            {"ring": "canonical", "refiner": {"center_of_mass": {"radius": 2}}}
-        )
-    with pytest.raises(ValueError, match="has no keys"):
-        calib_targets.ChessConfig.from_dict({**base, "treshold": 15.0})
-    with pytest.raises(ValueError, match="1.x uncertainty string"):
-        calib_targets.ChessConfig.from_dict({**base, "uncertainty": "propagated"})
-
-
-def test_chess_config_threshold_is_a_bare_number() -> None:
-    cfg = calib_targets.ChessConfig(threshold=8.0)
-    assert cfg.to_dict()["threshold"] == 8.0
-    restored = calib_targets.ChessConfig.from_dict(cfg.to_dict())
-    assert restored.to_dict() == cfg.to_dict()
-
-
-def test_pre_1_0_tagged_threshold_is_rejected() -> None:
-    """The old ``{"absolute": v}`` / ``{"relative": f}`` shape must not pass.
-
-    ChESS has no relative mode since chess-corners 1.0, so silently coercing
-    such a config would change how many corners it accepts without telling
-    the caller.
-    """
-    base = calib_targets.ChessConfig().to_dict()
-    for legacy in ({"absolute": 8.0}, {"relative": 0.15}):
-        with pytest.raises(ValueError, match="pre-1.0 tagged-enum shape"):
-            calib_targets.ChessConfig.from_dict({**base, "threshold": legacy})
-
-
-def test_detection_knobs_moved_off_the_strategy_payload() -> None:
-    """``nms_radius`` / ``min_cluster_size`` under ``strategy.chess`` must fail."""
-    with pytest.raises(ValueError, match="moved in chess-corners"):
-        calib_targets.ChessStrategyConfig.from_dict(
-            {"ring": "canonical", "nms_radius": 3}
-        )
-
-
-def test_chess_config_tagged_subtrees() -> None:
-    cfg = calib_targets.ChessConfig(
-        threshold=10.0,
-        multiscale=calib_targets.MultiscaleConfig.pyramid(levels=2, min_size=64),
-        upscale=calib_targets.UpscaleConfig.fixed(2),
-        orientation_method=calib_targets.OrientationMethod.DISK_FIT,
-    )
-    serialized = cfg.to_dict()
-    assert serialized["multiscale"] == {
-        "pyramid": {"levels": 2, "min_size": 64, "refinement_radius": 3}
-    }
-    assert serialized["upscale"] == {"fixed": 2}
-    assert serialized["orientation_method"] == "disk_fit"
-    restored = calib_targets.ChessConfig.from_dict(serialized)
-    assert restored.to_dict() == serialized
-
-
-def test_chess_config_refiner_round_trip() -> None:
-    cfg = calib_targets.ChessConfig(
-        strategy=calib_targets.DetectionStrategy.chess(
-            calib_targets.ChessStrategyConfig(
-                center_of_mass=calib_targets.CenterOfMassConfig(radius=3)
-            )
-        ),
-        refiner=calib_targets.ImageRefiner.saddle_point(
-            calib_targets.SaddlePointConfig(radius=3)
-        ),
-    )
-    serialized = cfg.to_dict()
-    assert serialized["strategy"]["chess"]["center_of_mass"] == {"radius": 3}
-    assert serialized["refiner"] == {
-        "saddle_point": {
-            "radius": 3,
-            "det_margin": 1e-3,
-            "max_offset": 1.5,
-            "min_abs_det": 1e-4,
-        }
-    }
-    restored = calib_targets.ChessConfig.from_dict(serialized)
-    assert restored == cfg
-
-
-def test_chess_config_rejects_old_flat_shape() -> None:
-    bad = {"threshold_mode": "absolute", "threshold_value": 15.0}
-    with pytest.raises(ValueError, match="pre-0.10 flat shape"):
-        calib_targets.ChessConfig.from_dict(bad)
 
 
 def test_chessboard_params_roundtrip() -> None:
@@ -419,14 +242,8 @@ def test_puzzleboard_printing_roundtrip() -> None:
 def _sample_quality() -> dict:
     # The Rust `DetectionQuality` serde shape: every key, `null` when unset.
     return {
-        "noise_sigma": 1.25,
-        "covariance_coverage": 1.0,
-        "median_sigma_px": 0.125,
-        "p95_sigma_px": 0.25,
         "local_residual_count": 12,
         "local_residual_rms_px": 0.5,
-        "variance_factor_count": 10,
-        "variance_factor": None,
     }
 
 
@@ -438,7 +255,6 @@ def _sample_chessboard_result() -> dict:
         "corners": [
             {
                 "position": [10.0, 20.0],
-                "position_covariance": {"xx": 0.25, "xy": -0.125, "yy": 0.5},
                 "grid": {"u": 0, "v": 1},
                 "input_index": 0,
                 "score": 0.9,
@@ -454,7 +270,6 @@ def _sample_charuco_result() -> dict:
         "corners": [
             {
                 "position": [10.0, 20.0],
-                "position_covariance": {"xx": 0.0625, "xy": 0.0, "yy": 0.0625},
                 "grid": {"u": 0, "v": 1},
                 "id": 4,
                 "target_position": [1.0, 2.0],
@@ -489,7 +304,6 @@ def _sample_marker_board_result() -> dict:
         "corners": [
             {
                 "position": [10.0, 20.0],
-                "position_covariance": None,
                 "grid": {"u": 0, "v": 1},
                 "id": None,
                 "target_position": None,
@@ -510,7 +324,6 @@ def _sample_puzzleboard_result() -> dict:
         "corners": [
             {
                 "position": [10.0, 20.0],
-                "position_covariance": {"xx": 0.5, "xy": 0.25, "yy": 1.0},
                 "grid": {"u": 4, "v": 5},
                 "id": 2509,
                 "target_position": [4.0, 5.0],
@@ -562,6 +375,38 @@ def test_result_from_dict_rejects_unknown_keys() -> None:
     bad["unknown"] = 123
     with pytest.raises(ValueError):
         calib_targets.ChessboardDetectionResult.from_dict(bad)
+
+
+#: What ``to_dict()`` of 0.19.2 gave for one image of each target, cut to two
+#: corners and one marker. ``with_covariance`` is a chessboard found with
+#: ``Uncertainty.propagated``, the others with the default config.
+SAVED_BY_0_19 = json.loads(
+    (Path(__file__).parent / "results_0_19_2.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("name", sorted(SAVED_BY_0_19.keys() - {"with_covariance"}))
+def test_a_result_saved_by_0_19_can_be_read(name: str) -> None:
+    saved = SAVED_BY_0_19[name]
+    result = getattr(calib_targets, name).from_dict(saved).to_dict()
+
+    for old, new in zip(saved["corners"], result["corners"], strict=True):
+        assert old.pop("position_covariance") is None
+        assert new == old
+    quality = result.pop("quality", {})
+    assert quality.items() <= saved.pop("quality").items()
+    assert {**result, "corners": None} == {**saved, "corners": None}
+
+
+def test_a_removed_key_that_holds_a_value_is_named() -> None:
+    saved = SAVED_BY_0_19["with_covariance"]
+    read = calib_targets.ChessboardDetectionResult.from_dict
+    with pytest.raises(ValueError, match="'position_covariance'.*migration.html"):
+        read(saved)
+    for corner in saved["corners"]:
+        del corner["position_covariance"]
+    with pytest.raises(ValueError, match="'noise_sigma'.*'variance_factor'"):
+        read(saved)
 
 
 def test_grid_transform_rejects_unknown_lattice() -> None:

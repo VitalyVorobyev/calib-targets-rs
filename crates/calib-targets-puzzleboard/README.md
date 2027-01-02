@@ -32,7 +32,7 @@ Algorithm details and bit-layout spec: [book chapter][book-chapter].
 
 ```toml
 [dependencies]
-calib-targets-puzzleboard = "0.19"
+calib-targets-puzzleboard = "0.20"
 ```
 
 ## Quickstart (facade)

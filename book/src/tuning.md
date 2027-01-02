@@ -32,7 +32,7 @@ The chessboard detector's ChESS corner config is **not** carried inside
 `ChessboardParams` — it's a separate argument via
 `calib_targets::detect::default_chess_config()` (used automatically by
 the `detect_chessboard*` facade helpers). If you need to override it,
-call `calib_targets::detect::detect_corners(&gray_view(&img), &custom_chess_config)`
+call `calib_targets::detect::detect_corners(&gray_view(&img), &custom_chess_config)?`
 directly and pass the resulting corner cloud into
 `calib_targets::chessboard::ChessboardDetector::new(params)?.detect(&corners)`.
 
@@ -41,8 +41,8 @@ the image around it (the saddle-point refiner, radius 2) and falls back to
 ChESS's own center of mass where the fit is rejected. On strongly blurred
 ChArUco boards the center of mass alone is slightly more accurate:
 `default_chess_config().without_refiner()`. The
-[measurements](uncertainty.md#measured-accuracy-synthetic) are in the
-uncertainty chapter.
+[measurements](algo_chess_corners.md#how-accurate-the-corners-are) and the other
+fields are in the corner chapter.
 
 For ChArUco, `CharucoParams.chessboard` is a `ChessboardParams`: a stable
 core of four fields plus an opt-in `advanced` block (see the per-parameter
@@ -105,7 +105,7 @@ PuzzleBoard `decode.*` knobs sit on their own config structs.
 | Fast perspective / wide-angle lens | `edge_axis_tol_deg` ↑, `geometry_check_local_h_tol_rel` ↑ |
 | Corners falsely labelled (wrong `(i, j)`) | **Do not tune** — file a bug. precision contract forbids this. |
 | Corners a fraction of a pixel off on strongly blurred ChArUco | `chess.refiner` = none (`default_chess_config().without_refiner()`) |
-| `NoMarkers` on blurry ChArUco | more pixels per square (`chess.upscale`), check `inset_frac` |
+| `NoMarkers` on blurry ChArUco | more pixels per square (`chess.scale`), check `inset_frac` |
 | `AlignmentFailed` (low inlier count) | `min_marker_inliers` ↓ |
 | `DecodeFailed` on PuzzleBoard | `decode.min_bit_confidence` ↓, `decode.max_bit_error_rate` ↑ |
 
@@ -259,7 +259,7 @@ Verify against the printed board or the JSON spec used to generate it.
    config). See
    [Troubleshooting](troubleshooting.md) for the full chain.
 4. If **grid found but no ChArUco markers**: give the markers more pixels
-   (`chess.upscale` for small squares) and check `inset_frac`.
+   (`chess.scale = Double` for small squares) and check `inset_frac`.
 5. If **alignment fails**: verify board spec (rows, cols, dictionary,
    `marker_size_rel`).
 6. If you observe **wrong `(i, j)` labels**, that's a precision-

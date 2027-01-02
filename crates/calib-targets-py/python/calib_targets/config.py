@@ -14,849 +14,107 @@ computing them in one place makes that impossible.
 from __future__ import annotations
 
 import math
-import sys
-import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from . import _core
-from .enums import CirclePolarity, DictionaryName, MarkerLayout
-
-
-# ---------------------------------------------------------------------------
-# ChESS corner detector config (tagged-enum, matching Rust DetectorConfig)
-#
-# The Rust side is ``chess_corners::DetectorConfig``, a tagged-enum tree:
-# strategy / threshold / detection / multiscale / upscale /
-# orientation_method / merge_radius / refiner / uncertainty. The Python
-# user-facing class is ``ChessConfig`` so the
-# import name from ``calib_targets`` stays stable across the 0.8 → 0.10
-# migration; semantically it carries the full ``DetectorConfig``.
-# ---------------------------------------------------------------------------
-
-
-# Settings that chess-corners 3.0 replaces by a constant, and that constant.
-_FUTURE_CONSTANTS: dict[tuple[str, str], int | float | str] = {
-    ("CenterOfMassConfig", "radius"): 2,
-    ("SaddlePointConfig", "det_margin"): 1e-3,
-    ("SaddlePointConfig", "max_offset"): 1.5,
-    ("SaddlePointConfig", "min_abs_det"): 1e-4,
-    ("MultiscaleConfig", "levels"): 2,
-    ("MultiscaleConfig", "min_size"): 128,
-    ("MultiscaleConfig", "refinement_radius"): 3,
-    ("ChessStrategyConfig", "ring"): "canonical",
-    ("DetectionParams", "nms_radius"): 2,
-    ("DetectionParams", "min_cluster_size"): 2,
-    ("ChessConfig", "merge_radius"): 3.0,
-}
-
-
-def _warn_deprecated(message: str) -> None:
-    """Raise a ``DeprecationWarning`` at the line that called this package."""
-    level = 1
-    frame = sys._getframe(0)
-    while frame.f_back is not None and (
-        frame.f_globals.get("__name__", "").partition(".")[0] == "calib_targets"
-    ):
-        frame = frame.f_back
-        level += 1
-    warnings.warn(message, DeprecationWarning, stacklevel=level)
-
-
-class _WarnsOnDeprecated:
-    """Warns when a setting of ``_FUTURE_CONSTANTS`` gets another value, in the
-    constructor or later."""
-
-    __slots__ = ()
-
-    # Hidden from type checkers, which allow any attribute on a class with a
-    # `__setattr__`.
-    if not TYPE_CHECKING:
-
-        def __setattr__(self, name: str, value: Any) -> None:
-            super().__setattr__(name, value)
-            owner = type(self).__name__
-            constant = _FUTURE_CONSTANTS.get((owner, name))
-            if constant is None or value == constant:
-                return
-            # A value that went through Rust's f32, as in our sweep presets.
-            if (
-                isinstance(constant, float)
-                and isinstance(value, float)
-                and math.isclose(value, constant, rel_tol=1e-6)
-            ):
-                return
-            # A single-scale config carries the pyramid's settings unused.
-            if owner == "MultiscaleConfig" and self.kind != "pyramid":
-                return
-            _warn_deprecated(
-                f"{owner}.{name} is deprecated: chess-corners 3.0 fixes it at "
-                f"{constant!r}, and this config sets {value!r}"
-            )
-
-
-@dataclass(slots=True)
-class CenterOfMassConfig(_WarnsOnDeprecated):
-    """The ChESS detector's own subpixel localizer: the center of mass of the
-    response around each peak (``ChessStrategyConfig.center_of_mass``).
-
-    Deprecated: chess-corners 3.0 fixes ``radius`` at 2. Another value raises a
-    ``DeprecationWarning``.
-    """
-
-    radius: int = 2
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"radius": self.radius}
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> CenterOfMassConfig:
-        return cls(radius=int(data.get("radius", 2)))
-
-
-@dataclass(slots=True)
-class SaddlePointConfig(_WarnsOnDeprecated):
-    """Tuning of the saddle-point image refiner (:meth:`ImageRefiner.saddle_point`).
-
-    ``radius`` stays. ``det_margin``, ``max_offset`` and ``min_abs_det`` are
-    deprecated: chess-corners 3.0 fixes them at their defaults here. Another
-    value raises a ``DeprecationWarning``.
-    """
-
-    radius: int = 2
-    det_margin: float = 1e-3
-    max_offset: float = 1.5
-    min_abs_det: float = 1e-4
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "radius": self.radius,
-            "det_margin": self.det_margin,
-            "max_offset": self.max_offset,
-            "min_abs_det": self.min_abs_det,
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SaddlePointConfig:
-        d = cls()
-        return cls(
-            radius=int(data.get("radius", d.radius)),
-            det_margin=float(data.get("det_margin", d.det_margin)),
-            max_offset=float(data.get("max_offset", d.max_offset)),
-            min_abs_det=float(data.get("min_abs_det", d.min_abs_det)),
-        )
-
-
-# ---------------------------------------------------------------------------
-# Tagged-enum helpers
-# ---------------------------------------------------------------------------
-
-
-@dataclass(slots=True)
-class MultiscaleConfig(_WarnsOnDeprecated):
-    """Coarse-to-fine pyramid configuration.
-
-    Mirrors ``chess_corners::MultiscaleConfig``: either ``SingleScale``
-    (a bare string ``"single_scale"`` on the wire) or ``Pyramid``
-    carrying ``levels / min_size / refinement_radius``.
-
-    The three numbers are deprecated: chess-corners 3.0 fixes them at 2, 128
-    and 3. Another value raises a ``DeprecationWarning``, and so does
-    ``pyramid()``, whose default is 3 levels: write ``pyramid(levels=2)``.
-    """
-
-    kind: str = "single_scale"
-    levels: int = 3
-    min_size: int = 128
-    refinement_radius: int = 3
-
-    @classmethod
-    def single_scale(cls) -> MultiscaleConfig:
-        """No pyramid; detect once at the input resolution."""
-        return cls(kind="single_scale")
-
-    @classmethod
-    def pyramid(
-        cls,
-        levels: int = 3,
-        min_size: int = 128,
-        refinement_radius: int = 3,
-    ) -> MultiscaleConfig:
-        """Coarse-to-fine pyramid detection. Use ``levels=2`` and leave the
-        other two out; see :class:`MultiscaleConfig`."""
-        return cls(
-            kind="pyramid",
-            levels=int(levels),
-            min_size=int(min_size),
-            refinement_radius=int(refinement_radius),
-        )
-
-    def to_dict(self) -> Any:
-        if self.kind == "single_scale":
-            return "single_scale"
-        if self.kind == "pyramid":
-            return {
-                "pyramid": {
-                    "levels": int(self.levels),
-                    "min_size": int(self.min_size),
-                    "refinement_radius": int(self.refinement_radius),
-                }
-            }
-        raise ValueError(f"unknown MultiscaleConfig kind: {self.kind!r}")
-
-    @classmethod
-    def from_dict(cls, data: Any) -> MultiscaleConfig:
-        if isinstance(data, str):
-            if data == "single_scale":
-                return cls.single_scale()
-            raise ValueError(f"unknown MultiscaleConfig variant: {data!r}")
-        if isinstance(data, dict):
-            if "pyramid" in data:
-                payload = data["pyramid"] or {}
-                return cls.pyramid(
-                    levels=payload.get("levels", 3),
-                    min_size=payload.get("min_size", 128),
-                    refinement_radius=payload.get("refinement_radius", 3),
-                )
-            if "single_scale" in data:  # tolerate `{ "single_scale": null }`
-                return cls.single_scale()
-        raise ValueError(f"unsupported MultiscaleConfig payload: {data!r}")
-
-
-@dataclass(slots=True)
-class UpscaleConfig:
-    """Pre-pipeline integer upscaling.
-
-    Mirrors ``chess_corners::UpscaleConfig``: ``Disabled`` (bare string
-    ``"disabled"``) or ``Fixed(factor)`` for factor in ``{2, 3, 4}``.
-    Positions stay in input-image pixels. An upscaled pass reports a
-    ``position_covariance`` only with an image refiner, which fits the input
-    image; interpolated pixels carry correlated noise.
-    """
-
-    kind: str = "disabled"
-    factor: int = 1
-
-    @classmethod
-    def disabled(cls) -> UpscaleConfig:
-        """No upscaling (the default)."""
-        return cls(kind="disabled", factor=1)
-
-    @classmethod
-    def fixed(cls, factor: int) -> UpscaleConfig:
-        """Upscale by ``factor`` (allowed: 2, 3, 4) before detection."""
-        return cls(kind="fixed", factor=int(factor))
-
-    def to_dict(self) -> Any:
-        if self.kind == "disabled":
-            return "disabled"
-        if self.kind == "fixed":
-            return {"fixed": int(self.factor)}
-        raise ValueError(f"unknown UpscaleConfig kind: {self.kind!r}")
-
-    @classmethod
-    def from_dict(cls, data: Any) -> UpscaleConfig:
-        if isinstance(data, str):
-            if data == "disabled":
-                return cls.disabled()
-            raise ValueError(f"unknown UpscaleConfig variant: {data!r}")
-        if isinstance(data, dict):
-            if "fixed" in data:
-                return cls.fixed(int(data["fixed"]))
-            if "disabled" in data:
-                return cls.disabled()
-        raise ValueError(f"unsupported UpscaleConfig payload: {data!r}")
-
-
-class ImageRefiner:
-    """The optional image-refinement stage (``ChessConfig.refiner``).
-
-    Mirrors ``chess_corners::ImageRefiner``. The saddle-point refiner, the
-    default with radius 2, fits each corner on the input image, starting from
-    the integer response peak. What happens to a corner it rejects is
-    ``ChessStrategyConfig.on_refiner_reject``. ``ChessConfig.refiner = None``
-    leaves the refiner out: the ChESS detector then places each corner with its
-    own center of mass of the response (``ChessStrategyConfig.center_of_mass``).
-
-    .. code-block:: python
-
-        ImageRefiner.saddle_point()
-        ImageRefiner.saddle_point(SaddlePointConfig(radius=3))
-    """
-
-    __slots__ = ("kind", "saddle_point_cfg")
-
-    def __init__(
-        self,
-        kind: str = "saddle_point",
-        saddle_point_cfg: SaddlePointConfig | None = None,
-    ) -> None:
-        if kind != "saddle_point":
-            raise ValueError(f"unknown ImageRefiner kind: {kind!r}")
-        self.kind = kind
-        self.saddle_point_cfg: SaddlePointConfig = (
-            saddle_point_cfg if saddle_point_cfg is not None else SaddlePointConfig()
-        )
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, ImageRefiner):
-            return NotImplemented
-        return self.kind == other.kind and self.saddle_point_cfg == other.saddle_point_cfg
-
-    def __repr__(self) -> str:
-        return f"ImageRefiner(kind={self.kind!r}, saddle_point_cfg={self.saddle_point_cfg!r})"
-
-    @classmethod
-    def saddle_point(cls, cfg: SaddlePointConfig | None = None) -> ImageRefiner:
-        return cls(kind="saddle_point", saddle_point_cfg=cfg)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"saddle_point": self.saddle_point_cfg.to_dict()}
-
-    @classmethod
-    def from_dict(cls, data: Any) -> ImageRefiner:
-        if isinstance(data, dict) and set(data) == {"saddle_point"}:
-            return cls.saddle_point(SaddlePointConfig.from_dict(data["saddle_point"] or {}))
-        raise ValueError(f"unsupported ImageRefiner payload: {data!r}")
-
-
-# Bare-string enum constants. The Rust side uses ``#[serde(rename_all =
-# "snake_case")]`` so unit variants round-trip as bare strings: callers
-# pass these directly, no wrapper needed.
-class ChessRing:
-    """ChESS sampling ring radius selector (Rust unit-enum).
-
-    Deprecated: chess-corners 3.0 keeps ``CANONICAL`` only, and ``BROAD`` in a
-    config raises a ``DeprecationWarning``. For blurred boards lower
-    ``ChessConfig.threshold`` instead.
-    """
-
-    CANONICAL = "canonical"
-    BROAD = "broad"
-
-
-class OnRefinerReject:
-    """What a ChESS detection does with a corner the image refiner rejects
-    (Rust unit-enum ``chess_corners::OnRefinerReject``).
-
-    ``KEEP_CENTER_OF_MASS`` (the workspace default) keeps it at the ChESS
-    center-of-mass position; ``DROP`` drops it. Ignored without an image
-    refiner.
-    """
-
-    DROP = "drop"
-    KEEP_CENTER_OF_MASS = "keep_center_of_mass"
-
-
-class OrientationMethod:
-    """Orientation-fit method used when building corner descriptors."""
-
-    RING_FIT = "ring_fit"
-    DISK_FIT = "disk_fit"
-
-
-class Uncertainty:
-    """Which position uncertainty each corner reports, and the image noise
-    level that expresses it in px². An immutable value.
-
-    Mirrors ``chess_corners::Uncertainty``. :meth:`off` (the default) reports
-    no position covariance and makes no noise estimate. :meth:`propagated`
-    propagates the image noise through each corner's localizer and adds a
-    per-localizer systematic term; ``noise_sigma`` is the image's total pixel
-    noise in gray levels (``>= 0``), or ``None`` to estimate it from each
-    image (unreliable on demosaiced or JPEG input — supply it there). Corner
-    positions are identical under both.
-
-    Deprecated: :meth:`propagated` raises a ``DeprecationWarning``, and
-    chess-corners 3.0 removes the covariance, which does not tell accurate
-    corners from inaccurate ones. To weight corners, use one constant for all
-    of them.
-
-    .. code-block:: python
-
-        Uncertainty.off()
-        Uncertainty.propagated()                 # estimate per image
-        Uncertainty.propagated(noise_sigma=1.2)  # known sensor noise
-    """
-
-    __slots__ = ("kind", "noise_sigma")
-
-    def __init__(self, kind: str = "off", noise_sigma: float | None = None) -> None:
-        if kind not in ("off", "propagated"):
-            raise ValueError(f"unknown Uncertainty kind: {kind!r}")
-        if kind == "off" and noise_sigma is not None:
-            raise ValueError(
-                "Uncertainty.off() takes no noise level; use "
-                "Uncertainty.propagated(noise_sigma=...)"
-            )
-        if noise_sigma is not None:
-            noise_sigma = float(noise_sigma)
-            if not math.isfinite(noise_sigma) or noise_sigma < 0.0:
-                raise ValueError(
-                    f"noise_sigma must be finite and >= 0; got {noise_sigma!r}"
-                )
-        object.__setattr__(self, "kind", kind)
-        object.__setattr__(self, "noise_sigma", noise_sigma)
-        if kind == "propagated":
-            _warn_deprecated(
-                "the position covariance is deprecated, and chess-corners 3.0 "
-                "removes it: to weight corners, use one constant for all of them"
-            )
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        raise AttributeError("Uncertainty is immutable; build a new value")
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Uncertainty):
-            return NotImplemented
-        return self.kind == other.kind and self.noise_sigma == other.noise_sigma
-
-    def __hash__(self) -> int:
-        return hash((self.kind, self.noise_sigma))
-
-    def __repr__(self) -> str:
-        if self.kind == "off":
-            return "Uncertainty.off()"
-        return f"Uncertainty.propagated(noise_sigma={self.noise_sigma!r})"
-
-    @classmethod
-    def off(cls) -> Uncertainty:
-        return cls("off")
-
-    @classmethod
-    def propagated(cls, noise_sigma: float | None = None) -> Uncertainty:
-        return cls("propagated", noise_sigma)
-
-    def to_dict(self) -> Any:
-        if self.kind == "off":
-            return "off"
-        noise: Any = "estimate" if self.noise_sigma is None else {"known": self.noise_sigma}
-        return {"propagated": {"noise": noise}}
-
-    @classmethod
-    def from_dict(cls, data: Any) -> Uncertainty:
-        if data == "off":
-            return cls.off()
-        if isinstance(data, dict) and set(data) == {"propagated"}:
-            body = data["propagated"]
-            if isinstance(body, dict) and set(body) == {"noise"}:
-                noise = body["noise"]
-                if noise == "estimate":
-                    return cls.propagated()
-                if isinstance(noise, dict) and set(noise) == {"known"}:
-                    return cls.propagated(noise_sigma=float(noise["known"]))
-        if data == "propagated":
-            raise ValueError(
-                'the 1.x uncertainty string "propagated" is gone in chess-corners '
-                '2.0: write {"propagated": {"noise": "estimate"}} '
-                "(Uncertainty.propagated())"
-            )
-        raise ValueError(f"unsupported Uncertainty payload: {data!r}")
-
-
-# ---------------------------------------------------------------------------
-# ChessStrategyConfig (nested under DetectionStrategy.chess)
-# ---------------------------------------------------------------------------
-
-
-@dataclass(slots=True)
-class ChessStrategyConfig(_WarnsOnDeprecated):
-    """ChESS detector strategy payload.
-
-    Mirrors the *narrower* ``chess_corners::ChessConfig`` (the
-    strategy-specific subset). Sits under ``DetectionStrategy.chess`` /
-    the top-level :class:`ChessConfig` ``strategy`` field. The
-    user-facing ``ChessConfig`` Python class corresponds to Rust's
-    ``DetectorConfig`` (this whole tree).
-
-    ``on_refiner_reject`` stays. ``ring`` and ``center_of_mass`` are deprecated;
-    see :class:`ChessRing` and :class:`CenterOfMassConfig`.
-    """
-
-    ring: str = ChessRing.CANONICAL
-    #: The ChESS detector's own subpixel localizer. An image refiner
-    #: (``ChessConfig.refiner``) replaces it.
-    center_of_mass: CenterOfMassConfig = field(default_factory=CenterOfMassConfig)
-    #: What happens to a corner the image refiner rejects — an
-    #: :class:`OnRefinerReject` value. Ignored without an image refiner.
-    on_refiner_reject: str = OnRefinerReject.KEEP_CENTER_OF_MASS
-
-    def to_dict(self) -> dict[str, Any]:
-        data: dict[str, Any] = {
-            "ring": self.ring,
-            "center_of_mass": self.center_of_mass.to_dict(),
-        }
-        # `drop` is the Rust default and serializes as an absent key.
-        if self.on_refiner_reject != OnRefinerReject.DROP:
-            data["on_refiner_reject"] = self.on_refiner_reject
-        return data
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ChessStrategyConfig:
-        d = cls()
-        _reject_moved_detection_keys(data)
-        if "refiner" in data:
-            raise ValueError(
-                "ChessStrategyConfig received 'refiner', which moved in "
-                "chess-corners 2.0: the center-of-mass tuning is now "
-                "strategy.chess.center_of_mass, and an image refiner is the "
-                "top-level ChessConfig(refiner=ImageRefiner.saddle_point())."
-            )
-        _reject_unknown_keys(
-            "ChessStrategyConfig", data, {"ring", "center_of_mass", "on_refiner_reject"}
-        )
-        # An absent key is the Rust default, `drop`.
-        on_reject = data.get("on_refiner_reject", OnRefinerReject.DROP)
-        if on_reject not in (OnRefinerReject.DROP, OnRefinerReject.KEEP_CENTER_OF_MASS):
-            raise ValueError(f"unknown on_refiner_reject: {on_reject!r}")
-        return cls(
-            ring=data.get("ring", d.ring),
-            center_of_mass=CenterOfMassConfig.from_dict(
-                data.get("center_of_mass", d.center_of_mass.to_dict())
-            ),
-            on_refiner_reject=on_reject,
-        )
-
-
-_MOVED_DETECTION_KEYS = frozenset({"nms_radius", "min_cluster_size"})
-
-
-def _reject_unknown_keys(owner: str, data: dict[str, Any], known: set[str]) -> None:
-    """Reject keys the Rust config does not have, as its serde does.
-
-    Silently dropping one would leave a caller believing a setting took
-    effect when it did not.
-    """
-    unknown = set(data) - known
-    if unknown:
-        raise ValueError(f"{owner} has no keys {sorted(unknown)!r}")
-
-
-def _reject_moved_detection_keys(data: dict[str, Any]) -> None:
-    """Fail loudly on knobs that moved out of the strategy payload.
-
-    ``nms_radius`` / ``min_cluster_size`` used to live here. chess-corners
-    1.0 moved them onto the shared :class:`DetectionParams`, honoured by both
-    strategies. Silently dropping them would leave a caller believing a tuning
-    change took effect when it did not.
-    """
-    moved = _MOVED_DETECTION_KEYS.intersection(data)
-    if moved:
-        raise ValueError(
-            f"ChessStrategyConfig received keys that moved in chess-corners "
-            f"1.0: {sorted(moved)!r}. They are now shared detection knobs — "
-            f"pass them as ChessConfig(detection=DetectionParams(...)) "
-            f"instead of nesting them under strategy.chess."
-        )
-
-
-class DetectionStrategy:
-    """Top-level detector dispatch — ChESS only on the Python side today.
-
-    The Rust ``chess_corners::DetectionStrategy`` also supports a
-    ``Radon`` variant; PuzzleBoard / ChArUco / chessboard detection
-    funnels everything through the ChESS strategy, so the Python
-    binding exposes only that. Use :meth:`DetectionStrategy.chess` to
-    construct.
-
-    The wire shape matches Rust's externally-tagged enum: ChESS variants
-    serialise to ``{"chess": <ChessStrategyConfig>}``.
-
-    This is intentionally not a ``@dataclass``: the convenience
-    classmethod ``chess(...)`` would collide with a same-named slot
-    under ``slots=True``. The two attributes that matter — ``kind`` and
-    the nested chess strategy (``chess_config``) — are still ergonomic
-    to access.
-    """
-
-    __slots__ = ("kind", "chess_config")
-
-    def __init__(
-        self,
-        kind: str = "chess",
-        chess_config: ChessStrategyConfig | None = None,
-    ) -> None:
-        self.kind = kind
-        self.chess_config: ChessStrategyConfig = (
-            chess_config if chess_config is not None else ChessStrategyConfig()
-        )
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, DetectionStrategy):
-            return NotImplemented
-        return self.kind == other.kind and self.chess_config == other.chess_config
-
-    def __repr__(self) -> str:
-        return (
-            f"DetectionStrategy(kind={self.kind!r}, "
-            f"chess_config={self.chess_config!r})"
-        )
-
-    @classmethod
-    def chess(
-        cls, cfg: ChessStrategyConfig | None = None
-    ) -> DetectionStrategy:
-        return cls(kind="chess", chess_config=cfg)
-
-    def to_dict(self) -> dict[str, Any]:
-        if self.kind == "chess":
-            return {"chess": self.chess_config.to_dict()}
-        raise ValueError(f"unsupported DetectionStrategy kind: {self.kind!r}")
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> DetectionStrategy:
-        if not isinstance(data, dict):
-            raise ValueError(
-                f"DetectionStrategy must be a dict; got {type(data).__name__}"
-            )
-        if "chess" in data:
-            return cls.chess(
-                ChessStrategyConfig.from_dict(data.get("chess") or {})
-            )
-        if "radon" in data:
-            raise ValueError(
-                "DetectionStrategy.radon is not exposed via the Python "
-                "binding; calib-targets always uses the ChESS strategy."
-            )
-        raise ValueError(
-            f"DetectionStrategy dict must carry 'chess'; got keys {list(data)!r}"
-        )
-
-
-# ---------------------------------------------------------------------------
-# DetectionParams — shared NMS / clustering knobs (Rust ``DetectionParams``)
-# ---------------------------------------------------------------------------
-
-
-@dataclass(slots=True)
-class DetectionParams(_WarnsOnDeprecated):
-    """Shared non-maximum-suppression and peak-clustering thresholds.
-
-    Mirrors ``chess_corners::DetectionParams``. Both detector strategies
-    honour these. Before chess-corners 1.0 the two knobs were duplicated on
-    each strategy payload (``strategy.chess.nms_radius`` etc.); they now live
-    once, here, as a top-level ``detection`` object.
-
-    Deprecated: chess-corners 3.0 fixes both at 2. Another value raises a
-    ``DeprecationWarning``.
-    """
-
-    nms_radius: int = 2
-    min_cluster_size: int = 2
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "nms_radius": int(self.nms_radius),
-            "min_cluster_size": int(self.min_cluster_size),
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> DetectionParams:
-        d = cls()
-        return cls(
-            nms_radius=int(data.get("nms_radius", d.nms_radius)),
-            min_cluster_size=int(data.get("min_cluster_size", d.min_cluster_size)),
-        )
-
-
-# ---------------------------------------------------------------------------
-# Top-level ChessConfig — the Python name for Rust ``DetectorConfig``.
-# ---------------------------------------------------------------------------
-
-
-_OLD_FLAT_FIELDS = frozenset(
-    {
-        "detector_mode",
-        "descriptor_mode",
-        "threshold_mode",
-        "threshold_value",
-        "descriptor_ring",
-        "pyramid_levels",
-        "pyramid_min_size",
-        "refinement_radius",
-    }
+from .enums import (
+    CirclePolarity,
+    DictionaryName,
+    MarkerLayout,
+    OnReject,
+    OrientationMethod,
+    SearchScale,
 )
 
 
-def _threshold_from_wire(value: Any) -> float:
-    """Coerce the wire threshold to a float, rejecting the pre-1.0 enum shape.
-
-    Before chess-corners 1.0 the threshold was a tagged enum serialised as
-    ``{"absolute": v}`` / ``{"relative": f}``. Accepting such a dict silently
-    (e.g. by taking whichever value is present) would be wrong for
-    ``relative``: ChESS no longer *has* a relative mode, so there is no
-    faithful translation and any guess would quietly change how many corners
-    a stored config accepts.
-    """
-    if isinstance(value, dict):
-        raise ValueError(
-            "ChessConfig.threshold received the pre-1.0 tagged-enum shape "
-            f"({value!r}). chess-corners 1.0 made it a plain number: the "
-            "ChESS strategy reads it as an absolute floor on the raw "
-            "response, Radon as a fraction of the per-frame maximum. "
-            "Replace {'absolute': v} with v. There is no ChESS equivalent "
-            "of {'relative': f} — pick an absolute floor (the workspace "
-            "default is 15.0)."
-        )
-    return float(value)
+# ---------------------------------------------------------------------------
+# Corner detector config (Rust ``DetectorConfig``)
+# ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
+class SaddlePoint:
+    """The saddle-point refiner: it fits a quadratic surface to the pixels around
+    a corner and places the corner at the saddle point of that surface.
 
-@dataclass(slots=True)
-class ChessConfig(_WarnsOnDeprecated):
-    """High-level ChESS-detector configuration.
-
-    Mirrors ``chess_corners::DetectorConfig`` 1:1 on the wire (serde
-    JSON shape). The Python class keeps the user-facing
-    ``ChessConfig`` name across the chess-corners 0.8 → 0.10 migration
-    so existing imports keep working; the *fields* are different.
-
-    Defaults match
-    ``calib_targets::detect::default_chess_config()`` — a single-scale
-    ChESS strategy with an absolute threshold of ``15.0``, no upscaling,
-    ring-fit orientation, a 3.0-pixel merge radius, and the saddle-point
-    refiner with radius 2, which keeps the center-of-mass position of a corner
-    it rejects. The threshold is
-    a small noise floor that keeps the topological pipeline from drowning
-    in weak responses (chosen by sweeping the public testdata regression
-    set; see ``crates/calib-targets/examples/threshold_sweep.rs``).
-
-    Since chess-corners 1.0 ``threshold`` is a plain number, not a tagged
-    enum: the ChESS strategy reads it as an absolute floor on the raw
-    response, Radon as a fraction of the per-frame maximum. There is no
-    longer a relative mode for ChESS.
-
-    Pre-blur preprocessing is not carried on this struct; apply any
-    Gaussian blur to the input image yourself (e.g. via
-    ``scipy.ndimage.gaussian_filter`` or ``cv2.GaussianBlur``) before
-    calling the ``detect_*`` entry points.
-
-    Example:
-
-    .. code-block:: python
-
-        # Default (absolute 15.0):
-        cfg = ChessConfig()
-
-        # The ChESS threshold only binds above the chessboard detector's
-        # own floor (ChessboardParams.min_corner_strength, default 33);
-        # lower that floor for weak corners. Raise this one to discard
-        # weak responses before the corner refiner runs:
-        cfg = ChessConfig(threshold=40.0)
-
-        # Coarse-to-fine multiscale for large frames:
-        cfg = ChessConfig(multiscale=MultiscaleConfig.pyramid(levels=2))
-
-        # Pre-pipeline upscale for tiny markers:
-        cfg = ChessConfig(upscale=UpscaleConfig.fixed(2))
-
-        # Center of mass instead of the saddle-point image refiner (strongly
-        # blurred ChArUco boards):
-        cfg = ChessConfig(refiner=None)
-
-    Deprecated, because chess-corners 3.0 removes them: ``detection``,
-    ``merge_radius`` (fixed at 3.0), ``uncertainty``, and the settings that
-    :class:`MultiscaleConfig`, :class:`SaddlePointConfig` and
-    :class:`ChessStrategyConfig` name. Setting another value than the one that
-    stays raises a ``DeprecationWarning``; the defaults do not.
+    A corner it rejects is dropped unless ``on_reject`` says otherwise. The
+    refiner of the default :class:`ChessConfig` keeps such corners.
     """
 
-    strategy: DetectionStrategy = field(default_factory=DetectionStrategy.chess)
-    threshold: float = 15.0
-    detection: DetectionParams = field(default_factory=DetectionParams)
-    multiscale: MultiscaleConfig = field(
-        default_factory=lambda: MultiscaleConfig.single_scale()
-    )
-    upscale: UpscaleConfig = field(default_factory=lambda: UpscaleConfig.disabled())
-    #: ``None`` skips the per-corner axis fit entirely (Rust
-    #: ``Option<OrientationMethod>``); every descriptor then carries no axes.
-    orientation_method: str | None = OrientationMethod.RING_FIT
-    #: Deprecated: chess-corners 3.0 fixes it at 3.0.
-    merge_radius: float = 3.0
-    #: Image-refinement stage: the saddle-point refiner by default, or
-    #: ``None`` for the ChESS center of mass. :meth:`from_dict` reads an
-    #: absent key as ``None``, as Rust does.
-    refiner: ImageRefiner | None = field(default_factory=ImageRefiner.saddle_point)
-    #: Which position uncertainty each corner reports — an
-    #: :class:`Uncertainty` value. Off by default. Deprecated.
-    uncertainty: Uncertainty = field(default_factory=Uncertainty.off)
+    #: Half-size of the patch in image pixels, ``1`` to ``255``. The patch must
+    #: hold the corner and nothing else.
+    radius: int
+    on_reject: OnReject = OnReject.DROP
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "strategy": self.strategy.to_dict(),
+            "saddle_point": {
+                "radius": self.radius,
+                "on_reject": OnReject(self.on_reject).value,
+            }
+        }
+
+
+@dataclass(slots=True, kw_only=True)
+class ChessConfig:
+    """Corner detector configuration, with the defaults that every ``detect_*``
+    function uses.
+
+    .. code-block:: python
+
+        ChessConfig(threshold=40.0)            # fewer weak corners
+        ChessConfig(scale=SearchScale.HALF)    # faster on large images
+        ChessConfig(scale=SearchScale.DOUBLE)  # boards with small squares
+        ChessConfig(refiner=None)              # strongly blurred ChArUco boards
+    """
+
+    #: A corner needs a response above it. Lower it to get fainter corners, raise
+    #: it to get fewer false ones. The chessboard detector has a floor of its
+    #: own, :attr:`ChessboardParams.min_corner_strength`.
+    threshold: float = 15.0
+    scale: SearchScale = SearchScale.FULL
+    #: ``None`` keeps every corner at the center of mass of the detector's
+    #: response.
+    refiner: SaddlePoint | None = SaddlePoint(2, OnReject.KEEP_CENTER_OF_MASS)
+    #: ``None`` skips the fit of the two grid axes. Without them no board can be
+    #: found, so every ``detect_*`` function raises ``ValueError``.
+    orientation: OrientationMethod | None = OrientationMethod.RING_FIT
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
             "threshold": float(self.threshold),
-            "detection": self.detection.to_dict(),
-            "multiscale": self.multiscale.to_dict(),
-            "upscale": self.upscale.to_dict(),
-            "orientation_method": self.orientation_method,
-            "merge_radius": float(self.merge_radius),
+            "scale": SearchScale(self.scale).value,
             "refiner": None if self.refiner is None else self.refiner.to_dict(),
-            "uncertainty": self.uncertainty.to_dict(),
+            "orientation": (
+                None
+                if self.orientation is None
+                else OrientationMethod(self.orientation).value
+            ),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ChessConfig:
-        if not isinstance(data, dict):
-            raise ValueError(
-                f"ChessConfig.from_dict expects a dict; got {type(data).__name__}"
-            )
-        # Catch the pre-0.10 flat shape explicitly so the user gets a clear
-        # migration error instead of a baffling "missing 'strategy'".
-        flat_hits = _OLD_FLAT_FIELDS.intersection(data)
-        new_hits = {"strategy", "multiscale", "upscale", "detection"}.intersection(data)
-        if flat_hits and not new_hits:
-            raise ValueError(
-                "ChessConfig.from_dict received the pre-0.10 flat shape "
-                f"(keys: {sorted(flat_hits)!r}). The chess-corners 0.10 "
-                "migration replaced these with a tagged-enum tree: pass "
-                "a plain number for the threshold, "
-                "`MultiscaleConfig.pyramid(...)` for pyramid "
-                "settings, `UpscaleConfig.fixed(k)` for pre-pipeline "
-                "upscaling, and `ImageRefiner.saddle_point(...)` for the "
-                "refiner. See README and CHANGELOG."
-            )
-        if "noise_sigma" in data:
-            raise ValueError(
-                "ChessConfig received 'noise_sigma', which moved in "
-                "chess-corners 2.0 into the uncertainty setting: "
-                "ChessConfig(uncertainty=Uncertainty.propagated(noise_sigma=...))."
-            )
-        _reject_unknown_keys(
-            "ChessConfig",
-            data,
-            {
-                "strategy",
-                "threshold",
-                "detection",
-                "multiscale",
-                "upscale",
-                "orientation_method",
-                "merge_radius",
-                "refiner",
-                "uncertainty",
-            },
-        )
-        d = cls()
-        refiner = data.get("refiner")
+        """Read a config; an omitted key has its default. Raises ``ValueError``
+        for an unknown key or an invalid value."""
+        full = _core.complete_chess_config(data)
+        refiner, orientation = full["refiner"], full["orientation"]
         return cls(
-            strategy=DetectionStrategy.from_dict(
-                data.get("strategy", d.strategy.to_dict())
+            threshold=full["threshold"],
+            scale=SearchScale(full["scale"]),
+            refiner=(
+                None
+                if refiner is None
+                else SaddlePoint(
+                    refiner["saddle_point"]["radius"],
+                    OnReject(refiner["saddle_point"]["on_reject"]),
+                )
             ),
-            threshold=_threshold_from_wire(data.get("threshold", d.threshold)),
-            detection=DetectionParams.from_dict(
-                data.get("detection", d.detection.to_dict())
-            ),
-            multiscale=MultiscaleConfig.from_dict(
-                data.get("multiscale", d.multiscale.to_dict())
-            ),
-            upscale=UpscaleConfig.from_dict(data.get("upscale", d.upscale.to_dict())),
-            orientation_method=data.get("orientation_method", d.orientation_method),
-            merge_radius=float(data.get("merge_radius", d.merge_radius)),
-            refiner=None if refiner is None else ImageRefiner.from_dict(refiner),
-            uncertainty=Uncertainty.from_dict(
-                data.get("uncertainty", d.uncertainty.to_dict())
+            orientation=(
+                None if orientation is None else OrientationMethod(orientation)
             ),
         )
+
 
 # ---------------------------------------------------------------------------
 # Chessboard detection params
@@ -2080,20 +1338,9 @@ class PuzzlePoleParams:
 
 
 __all__ = [
-    # ChESS detector configuration (DetectorConfig tree).
-    "CenterOfMassConfig",
-    "SaddlePointConfig",
-    "MultiscaleConfig",
-    "UpscaleConfig",
-    "ChessRing",
-    "OnRefinerReject",
-    "OrientationMethod",
-    "ImageRefiner",
-    "Uncertainty",
-    "ChessStrategyConfig",
-    "DetectionParams",
-    "DetectionStrategy",
+    # Corner detector.
     "ChessConfig",
+    "SaddlePoint",
     # Chessboard pipeline.
     "ChessboardParams",
     "TopologicalParams",

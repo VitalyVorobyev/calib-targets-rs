@@ -57,31 +57,18 @@ pub(crate) fn print_summary(report: &RunReport) -> std::io::Result<()> {
     );
     let q = &report.summary.quality;
     println!(
-        "quality (median over {} images, report-only): noise={} (known {}) cov={} σ_med={} px  local_rms={} px  σ̂₀²={} ({} images)",
+        "local residual (median over {} images, report-only): {} px",
         q.images,
-        opt(q.noise_sigma, 2),
-        q.noise_known,
-        opt(q.covariance_coverage, 2),
-        opt(q.median_sigma_px, 3),
-        opt(q.local_residual_rms_px, 3),
-        opt(q.variance_factor, 2),
-        q.variance_factor_images,
+        opt(q.local_residual_rms_px),
     );
     Ok(())
 }
 
-/// The per-image quality columns (report-only).
+/// The per-image quality column (report-only).
 fn quality_cell(q: &DetectionQuality) -> String {
-    format!(
-        "  noise={} cov={} σ_med={} rms={} σ̂₀²={}",
-        opt(q.noise_sigma, 2),
-        opt(Some(q.covariance_coverage), 2),
-        opt(q.median_sigma_px, 3),
-        opt(q.local_residual_rms_px, 3),
-        opt(q.variance_factor, 2),
-    )
+    format!("  rms={}", opt(q.local_residual_rms_px))
 }
 
-fn opt(v: Option<f32>, digits: usize) -> String {
-    v.map_or_else(|| "-".to_string(), |v| format!("{v:.digits$}"))
+fn opt(v: Option<f32>) -> String {
+    v.map_or_else(|| "-".to_string(), |v| format!("{v:.3}"))
 }

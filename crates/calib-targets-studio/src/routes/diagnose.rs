@@ -6,13 +6,12 @@
 
 use axum::extract::State;
 use axum::Json;
-use calib_targets::detect::{detect_corners, gray_view};
+use calib_targets::detect::{default_chess_config, detect_corners, gray_view, OrientationMethod};
 use calib_targets_bench::diagnose::diagnose_topological;
 use calib_targets_bench::runner::load_entry_image;
 use serde::Deserialize;
 use serde_json::json;
 
-use super::detect::OrientationMethodReq;
 use super::AppState;
 use crate::error::ApiError;
 use crate::snaps::resolve_label;
@@ -27,7 +26,7 @@ pub struct DiagnoseRequest {
     pub params: serde_json::Value,
     /// ChESS axis-fit method (default: ring_fit).
     #[serde(default)]
-    pub orientation_method: OrientationMethodReq,
+    pub orientation: OrientationMethod,
 }
 
 /// `POST /api/diagnose` handler.
@@ -50,12 +49,13 @@ pub async fn diagnose(
             entry.path
         )));
     }
-    let chess_cfg = super::studio_chess_config(req.orientation_method.into());
+    let chess_cfg = default_chess_config().with_orientation(req.orientation);
 
     let value = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, ApiError> {
         let img = load_entry_image(&abs)?;
         let fed = calib_targets_bench::runner::fed_image(&img, &entry, k)?;
-        let corners = detect_corners(&gray_view(&fed), &chess_cfg);
+        let corners = detect_corners(&gray_view(&fed), &chess_cfg)
+            .map_err(|e| ApiError::Internal(e.to_string()))?;
         let diagnosis = diagnose_topological(&params, &corners);
         Ok(json!({ "kind": "topological", "diagnosis": diagnosis }))
     })

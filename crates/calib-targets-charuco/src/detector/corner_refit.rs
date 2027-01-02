@@ -48,11 +48,9 @@ use crate::detector::params::redetect_params;
 use calib_targets_aruco::MarkerDetection;
 use calib_targets_core::{
     estimate_homography_rect_to_img, DetectorConfig, GrayImageView, Homography, LabeledCorner,
-    PositionCovariance, TargetDetection, TargetKind,
+    TargetDetection, TargetKind,
 };
-use chess_corners::{Detector, Roi};
-#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-use chess_corners::{NoiseLevel, Uncertainty};
+use chess_corners::{CornerDescriptor, Detector, Roi};
 use nalgebra::Point2;
 
 // ---------------------------------------------------------------------------
@@ -63,7 +61,7 @@ use nalgebra::Point2;
 ///
 /// Groups the validation thresholds and the re-detection engine so that
 /// `validate_and_fix_corners` stays within the argument-count limit.
-pub(crate) struct CornerValidationConfig<'a, 'r> {
+pub(crate) struct CornerValidationConfig<'a> {
     /// Side length of one board square in pixels (used to scale thresholds).
     pub px_per_square: f32,
     /// Maximum allowed deviation from the homography-predicted position,
@@ -72,88 +70,29 @@ pub(crate) struct CornerValidationConfig<'a, 'r> {
     pub threshold_rel: f32,
     /// Re-detection engine for suspected false corners, shared with the
     /// grid-smoothness stage (see [`Redetector`]).
-    pub redetector: &'a mut Redetector<'r>,
+    pub redetector: &'a mut Redetector,
 }
 
 /// Local corner re-detection engine, built once per detect call.
 ///
-/// Wraps a single-scale ROI detector that localizes like the front end (see
-/// [`redetect_params`]) and threads it as `&mut` so its scratch buffers are
+/// Wraps a ROI detector that localizes like the front end (see
+/// [`redetect_params`]) and is threaded as `&mut` so its scratch buffers are
 /// reused across corners and both validation stages.
-///
-/// It runs in two modes. [`Self::locate`] (grid smoothness) needs only a
-/// position, so it runs with the covariance off. [`Self::measure`] (corner
-/// validation) replaces an output corner, and a re-detected corner is a
-/// measurement like any other: it carries a position covariance exactly when
-/// the front-end corners do. The uncertainty policy comes from the front-end
-/// config (`CharucoParams::chess`), and the frame's noise level is the one
-/// the front end used — estimated at most once per detect call, and only if a
-/// corner is actually measured. The ROI detector runs with that level as
-/// [`NoiseLevel::Known`], so it makes no estimate of its own (it would
-/// otherwise estimate over the whole image on every call). Positions are
-/// identical in both modes.
-pub(crate) struct Redetector<'a> {
+pub(crate) struct Redetector {
     detector: Detector,
-    base: DetectorConfig,
-    front_end: &'a DetectorConfig,
-    /// The frame's noise level, once known.
-    noise: FrameNoise,
-    /// Whether `detector` currently runs at `noise` rather than with the
-    /// covariance off.
-    measuring: bool,
 }
 
-/// A corner found by [`Redetector::measure`].
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Redetected {
-    pub position: Point2<f32>,
-    pub position_covariance: Option<PositionCovariance>,
-    /// The ChESS response at the re-detected peak — what a front-end corner
-    /// carries as its `score`.
-    pub response: f32,
-}
-
-impl Redetected {
-    /// Make `corner` this measurement: position, covariance and score all
-    /// describe the re-detected corner, not the one it replaces.
-    fn adopt_into(&self, corner: &mut LabeledCorner) {
-        corner.position = self.position;
-        corner.position_covariance = self.position_covariance;
-        corner.score = self.response;
-    }
-}
-
-impl<'a> Redetector<'a> {
-    /// `front_end` is the config the frame's corners were detected with (the
-    /// ROI detector is derived from it), and `noise` what is known about the
-    /// front end's noise level.
-    pub(crate) fn new(front_end: &'a DetectorConfig, noise: FrameNoise) -> Self {
-        let base = redetect_params(front_end);
+impl Redetector {
+    /// `front_end` is the config the frame's corners were detected with, which
+    /// [`CharucoDetector::new`](crate::CharucoDetector::new) has validated.
+    pub(crate) fn new(front_end: &DetectorConfig) -> Self {
         Self {
-            detector: Detector::new(at_noise_level(base, None))
-                .expect("internal corner-redetect config is always valid"),
-            base,
-            front_end,
-            noise,
-            measuring: false,
+            detector: Detector::new(redetect_params(front_end))
+                .expect("the refiner of a validated config is valid"),
         }
     }
 
-    /// Position of the strongest corner within `roi_half_px` of `seed`, or
-    /// `None` if there is none. See [`Self::measure`].
-    pub(crate) fn locate(
-        &mut self,
-        image: &GrayImageView<'_>,
-        seed: Point2<f32>,
-        roi_half_px: i32,
-    ) -> Option<Point2<f32>> {
-        self.set_measuring(image, false);
-        self.strongest(image, seed, roi_half_px)
-            .map(|c| Point2::new(c.x, c.y))
-    }
-
-    /// The strongest corner within `roi_half_px` of `seed`, with its position
-    /// covariance — or `None` if there is none, or if it lies farther than
+    /// The [`Self::strongest`] corner, or `None` if it lies farther than
     /// `max_offset_px` from `seed`.
     ///
     /// The window has to be wider than `max_offset_px` to reach a corner the
@@ -162,25 +101,17 @@ impl<'a> Redetector<'a> {
     /// seed. The offset bound keeps such a feature from standing in for the
     /// corner. It is the check itself, not a localizer's fit rejection, that
     /// makes this hold for every localizer.
-    pub(crate) fn measure(
+    pub(crate) fn strongest_within(
         &mut self,
         image: &GrayImageView<'_>,
         seed: Point2<f32>,
         roi_half_px: i32,
         max_offset_px: f32,
-    ) -> Option<Redetected> {
-        self.set_measuring(image, true);
-        self.strongest(image, seed, roi_half_px)
-            .filter(|c| {
-                let (dx, dy) = (c.x - seed.x, c.y - seed.y);
-                dx * dx + dy * dy <= max_offset_px * max_offset_px
-            })
-            .map(|c| Redetected {
-                position: Point2::new(c.x, c.y),
-                #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-                position_covariance: c.position_covariance.map(PositionCovariance::from),
-                response: c.response,
-            })
+    ) -> Option<CornerDescriptor> {
+        self.strongest(image, seed, roi_half_px).filter(|c| {
+            let (dx, dy) = (c.x - seed.x, c.y - seed.y);
+            dx * dx + dy * dy <= max_offset_px * max_offset_px
+        })
     }
 
     /// Run a local ChESS detection in a window centred on `seed`.
@@ -190,12 +121,12 @@ impl<'a> Redetector<'a> {
     /// around `seed`, clamped to the image bounds. The detector reports corners
     /// already in the full-image pixel frame. Returns the strongest corner
     /// within `roi_half_px` of the seed.
-    fn strongest(
+    pub(crate) fn strongest(
         &mut self,
         image: &GrayImageView<'_>,
         seed: Point2<f32>,
         roi_half_px: i32,
-    ) -> Option<chess_corners::CornerDescriptor> {
+    ) -> Option<CornerDescriptor> {
         // Compute ROI in integer image coords, clamped to image bounds.
         let x0 = ((seed.x as i32) - roi_half_px).max(0) as usize;
         let y0 = ((seed.y as i32) - roi_half_px).max(0) as usize;
@@ -207,10 +138,7 @@ impl<'a> Redetector<'a> {
         }
 
         let roi = Roi::new(x0, y0, x1, y1)?;
-        // The ROI path reports positions in the full-image frame. Its only error
-        // modes are a dimension mismatch or an unsupported (ML) refiner, neither
-        // of which the internal redetect config can hit, so treat any error as
-        // "no corner found".
+        // The only error is an image buffer of the wrong length: no corner found.
         let corners = self
             .detector
             .detect_u8_roi(image.data, image.width as u32, image.height as u32, roi)
@@ -230,94 +158,6 @@ impl<'a> Redetector<'a> {
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
     }
-
-    /// Switch the detector between the frame's noise level (resolving it the
-    /// first time) and running with the covariance off.
-    fn set_measuring(&mut self, image: &GrayImageView<'_>, on: bool) {
-        if on == self.measuring {
-            return;
-        }
-        let sigma = if on {
-            if self.noise == FrameNoise::Unresolved {
-                self.noise = FrameNoise::Known(resolve_noise_sigma(image, self.front_end));
-            }
-            self.noise.sigma()
-        } else {
-            None
-        };
-        if self
-            .detector
-            .set_config(at_noise_level(self.base, sigma))
-            .is_err()
-        {
-            // Only a supplied noise level the detector rejects (negative /
-            // non-finite) can fail here; the front end rejects the same config
-            // and reports no covariance, so keep running without one.
-            self.noise = FrameNoise::Known(None);
-        }
-        self.measuring = on;
-    }
-}
-
-/// What a [`Redetector`] knows about the frame's image noise level.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum FrameNoise {
-    /// The front end ran on this frame and reported this σ: `None` when its
-    /// corners carry no covariance (the tier is off, the image was upscaled
-    /// without an image refiner, or the estimate declined), so re-detected corners carry none either.
-    Known(Option<f32>),
-    /// The corners came from the caller; the noise level is resolved from the
-    /// front-end config the first time a corner is measured.
-    Unresolved,
-}
-
-impl FrameNoise {
-    /// The noise level, when one is known.
-    pub(crate) fn sigma(self) -> Option<f32> {
-        match self {
-            Self::Known(sigma) => sigma,
-            Self::Unresolved => None,
-        }
-    }
-}
-
-/// The noise level `front_end` would compute covariances with on `image`, or
-/// `None` when it reports none.
-#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-fn resolve_noise_sigma(image: &GrayImageView<'_>, front_end: &DetectorConfig) -> Option<f32> {
-    // An upscale stage interpolates pixels, so their noise is correlated and
-    // the front end reports no covariance, unless an image refiner fits the
-    // corners in the input image.
-    if front_end.upscale.effective_factor() > 1 && front_end.refiner.is_none() {
-        return None;
-    }
-    match front_end.uncertainty {
-        Uncertainty::Propagated {
-            noise: NoiseLevel::Known(sigma),
-        } => Some(sigma),
-        Uncertainty::Propagated {
-            noise: NoiseLevel::Estimate,
-        } => chess_corners::estimate_noise_sigma_u8(
-            image.data,
-            image.width as u32,
-            image.height as u32,
-        )
-        .ok()
-        .flatten(),
-        _ => None,
-    }
-}
-
-/// `base` with its covariance computed at the known noise level `sigma`, or
-/// switched off when there is none. Positions do not depend on it.
-#[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-fn at_noise_level(base: DetectorConfig, sigma: Option<f32>) -> DetectorConfig {
-    base.with_uncertainty(match sigma {
-        Some(sigma) => Uncertainty::Propagated {
-            noise: NoiseLevel::Known(sigma),
-        },
-        None => Uncertainty::Off,
-    })
 }
 
 // ---------------------------------------------------------------------------
@@ -424,14 +264,14 @@ fn collect_board_to_image_correspondences(
 ///    - `|corner - seed| ≤ threshold_px` → consistent, keep unchanged.
 ///    - `|corner - seed| > threshold_px` → suspect: leave slot `None` in
 ///      pass 1 so unresolved suspects cannot claim their own stale positions,
-///      then re-detect locally in pass 2 using [`Redetector::measure`].
+///      then re-detect locally in pass 2 using [`Redetector::strongest_within`].
 pub(crate) fn validate_and_fix_corners(
     detection: TargetDetection,
     board: &CharucoBoard,
     markers: &[MarkerDetection],
     alignment: &CharucoAlignment,
     image: &GrayImageView<'_>,
-    cfg: CornerValidationConfig<'_, '_>,
+    cfg: CornerValidationConfig<'_>,
 ) -> TargetDetection {
     // Fast path: validation disabled or no markers to consult.
     if cfg.threshold_rel.is_infinite() || markers.is_empty() {
@@ -496,7 +336,7 @@ pub(crate) fn validate_and_fix_corners(
         // corners kept above (`threshold_px` from the seed).
         let Some(found) = cfg
             .redetector
-            .measure(image, seed, roi_half_px, threshold_px)
+            .strongest_within(image, seed, roi_half_px, threshold_px)
         else {
             // No consistent corner near the seed — leave slot `None` (discard).
             continue;
@@ -504,18 +344,19 @@ pub(crate) fn validate_and_fix_corners(
         // Claim-once: a physical corner belongs to at most one board id. If the
         // re-detection lands on a corner another id already holds, this id has
         // no evidence of its own — drop it rather than duplicate the position.
+        let position = Point2::new(found.x, found.y);
         let claimed = out.iter().enumerate().any(|(i, held)| {
             i != slot
                 && held.as_ref().is_some_and(|c| {
-                    (c.position - found.position).norm_squared() < CLAIM_EPS_PX * CLAIM_EPS_PX
+                    (c.position - position).norm_squared() < CLAIM_EPS_PX * CLAIM_EPS_PX
                 })
         });
         if !claimed {
-            // The re-detection is the corner's measurement now: its position,
-            // covariance and score replace the rejected corner's. A stale
-            // score would misrank this corner wherever duplicates are
-            // resolved by score.
-            found.adopt_into(&mut corner);
+            // The re-detection is the corner's measurement now. A stale score
+            // would misrank this corner wherever duplicates are resolved by
+            // score.
+            corner.position = position;
+            corner.score = found.response;
             out[slot] = Some(corner);
         }
     }
@@ -703,21 +544,6 @@ fn roi_half_px_at(
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_re_detection_replaces_position_covariance_and_score() {
-        let mut corner = LabeledCorner::new(Point2::new(10.0, 20.0), 80.0)
-            .with_position_covariance(Some(PositionCovariance::new(0.5, 0.0, 0.5)));
-        let found = Redetected {
-            position: Point2::new(12.5, 19.0),
-            position_covariance: Some(PositionCovariance::new(0.01, 0.002, 0.02)),
-            response: 210.0,
-        };
-        found.adopt_into(&mut corner);
-        assert_eq!(corner.position, found.position);
-        assert_eq!(corner.position_covariance, found.position_covariance);
-        assert_eq!(corner.score, 210.0);
-    }
-
     /// A synthetic X-junction centred on `(cx, cy)` (pixel centres at
     /// integers), smoothed over about a pixel.
     fn x_junction(size: usize, cx: f32, cy: f32) -> Vec<u8> {
@@ -733,33 +559,24 @@ mod tests {
     }
 
     #[test]
-    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-    fn measure_finds_the_corner_and_its_covariance() {
+    fn strongest_within_finds_the_corner() {
         let data = x_junction(64, 31.3, 32.6);
         let image = GrayImageView {
             data: &data,
             width: 64,
             height: 64,
         };
-        let front_end =
-            calib_targets_core::default_chess_config().with_uncertainty(Uncertainty::Propagated {
-                noise: NoiseLevel::Estimate,
-            });
-        let mut redetector = Redetector::new(&front_end, FrameNoise::Known(Some(1.0)));
+        let mut redetector = Redetector::new(&calib_targets_core::default_chess_config());
         let seed = Point2::new(35.0, 32.0);
         let found = redetector
-            .measure(&image, seed, 12, 6.0)
+            .strongest_within(&image, seed, 12, 6.0)
             .expect("the corner lies within the bound");
-        assert!(
-            (found.position - Point2::new(31.3, 32.6)).norm() < 0.3,
-            "re-detected at {:?}",
-            found.position
-        );
-        assert!(found.position_covariance.is_some());
+        let error = (found.x - 31.3).hypot(found.y - 32.6);
+        assert!(error < 0.3, "re-detected at ({}, {})", found.x, found.y);
     }
 
     #[test]
-    fn measure_rejects_a_corner_beyond_the_offset_bound() {
+    fn strongest_within_rejects_a_corner_beyond_the_offset_bound() {
         let data = x_junction(64, 31.3, 32.6);
         let image = GrayImageView {
             data: &data,
@@ -767,12 +584,12 @@ mod tests {
             height: 64,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut redetector = Redetector::new(&front_end, FrameNoise::Known(None));
+        let mut redetector = Redetector::new(&front_end);
         // The window (12 px) reaches the corner, 6 px from the seed; the
         // consistency bound (4 px) does not.
         let seed = Point2::new(37.3, 32.6);
-        assert!(redetector.measure(&image, seed, 12, 4.0).is_none());
-        assert!(redetector.locate(&image, seed, 12).is_some());
+        assert!(redetector.strongest_within(&image, seed, 12, 4.0).is_none());
+        assert!(redetector.strongest(&image, seed, 12).is_some());
     }
 
     #[test]
@@ -891,7 +708,7 @@ mod tests {
             height: 400,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut redetector = Redetector::new(&front_end, FrameNoise::Known(None));
+        let mut redetector = Redetector::new(&front_end);
         let fixed = validate_and_fix_corners(
             detection,
             &board,

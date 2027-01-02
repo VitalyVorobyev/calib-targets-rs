@@ -14,16 +14,14 @@ export interface LayerAvailability {
   markers: boolean;
   circles: boolean;
   bits: boolean;
-  covariance: boolean;
 }
 
-export function availabilityOf(detection: TargetDetection, covariance: boolean): LayerAvailability {
+export function availabilityOf(detection: TargetDetection): LayerAvailability {
   return {
     lattice: detection.kind !== "corners" && (detection.corners?.length ?? 0) > 0,
     markers: (detection.markers?.length ?? 0) > 0,
     circles: (detection.circles?.length ?? 0) > 0,
     bits: (detection.edgeBits?.length ?? 0) > 0,
-    covariance,
   };
 }
 
@@ -50,12 +48,5 @@ export function layerMenu(visible: Visibility, available: LayerAvailability): St
     { id: "markers", label: "ArUco markers", swatch: MODEL, visible: visible.markers, disabled: !available.markers },
     { id: "circles", label: "Marker circles", swatch: FEATURE, visible: visible.circles, disabled: !available.circles },
     { id: "bits", label: "Edge bits", swatch: MODEL, visible: visible.bits, disabled: !available.bits },
-    {
-      id: "ellipses",
-      label: available.covariance ? "Uncertainty ellipses" : "Uncertainty ellipses (no covariance)",
-      swatch: MODEL,
-      visible: visible.ellipses,
-      disabled: !available.covariance,
-    },
   ];
 }

@@ -272,61 +272,23 @@ export interface AxisEstimate {
 }
 
 /**
- * Covariance of a corner position in px², image frame: the symmetric matrix
- * `[[xx, xy], [xy, yy]]` (Rust `PositionCovariance`).
- */
-export interface PositionCovariance {
-  xx: number;
-  xy: number;
-  yy: number;
-}
-
-/**
- * How well a detection's corners are localized (Rust `DetectionQuality`),
- * measured on the corners it delivered.
+ * How well a detection's corners agree with their grid neighbours (Rust
+ * `DetectionQuality`).
  *
- * The local check predicts every corner with at least six of its eight grid
+ * The check predicts every corner with at least six of its eight grid
  * neighbours from those neighbours alone (the intersection of the lines
- * through its opposite neighbours, the corner left out)
- * and whitens the residual with the corner's and the prediction's covariance.
- * `variance_factor` ≈ 1: the covariances describe the local scatter; < 1:
- * conservative; > 1: overconfident or an unmodelled effect (expected on real
- * images). A frame-comparable number, not a pass/fail test.
- *
- * Every field but the two `local_residual_*` comes from the covariance and is
- * deprecated with {@link ChessConfig.uncertainty}.
+ * through its opposite neighbours). The residual is the distance between the
+ * two: a frame-comparable number, not a pass/fail test.
  */
 export interface DetectionQuality {
-  /**
-   * Image noise (gray levels, 1σ) the covariances were computed with; `null`
-   * when no corner carries a covariance (uncertainty off, the default), the
-   * detector did not run the corner pass itself (`*_with_corners`), or the
-   * noise estimate declined.
-   */
-  noise_sigma: number | null;
-  /** Fraction of delivered corners carrying a covariance, in `[0, 1]`. */
-  covariance_coverage: number;
-  /** Median per-corner σ along the least certain direction, px. */
-  median_sigma_px: number | null;
-  /** 95th-percentile (nearest rank) per-corner σ, px. */
-  p95_sigma_px: number | null;
-  /** Corners with a complete enough neighbourhood for the local check. */
+  /** Corners with a complete enough neighbourhood for the check. */
   local_residual_count: number;
-  /** RMS leave-one-out residual length over those corners, px. */
+  /** RMS residual length over those corners, px; `null` without any. */
   local_residual_rms_px: number | null;
-  /** Corners in `variance_factor` (every covariance it needs present). */
-  variance_factor_count: number;
-  /** Robust variance factor σ̂₀² (`median(z) / ln 2`) of the whitened residuals. */
-  variance_factor: number | null;
 }
 
 export interface Corner {
   position: Point2;
-  /**
-   * Covariance of `position` in px², or `null` when none was measured.
-   * Optional on input: a corner cloud built by hand may omit it.
-   */
-  position_covariance?: PositionCovariance | null;
   /** Two orthogonal grid axes (`axes[1] − axes[0] ≈ π/2`). */
   axes: [AxisEstimate, AxisEstimate];
   strength: number;
@@ -340,14 +302,6 @@ export type TargetKind =
 
 export interface LabeledCorner {
   position: Point2;
-  /**
-   * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage
-   * without an image refiner,
-   * a noise estimate that declined (e.g. JPEG — supply a known noise level
-   * in `uncertainty`).
-   */
-  position_covariance: PositionCovariance | null;
   /** Integer `(u, v)` grid label, rebased so the bounding-box minimum is `(0, 0)`. */
   grid: Coord | null;
   /** Logical target ID (ChArUco marker-referenced corner, PuzzleBoard master ID). */
@@ -371,14 +325,6 @@ export interface TargetDetection {
 export interface ChessboardCorner {
   /** Sub-pixel image position. */
   position: Point2;
-  /**
-   * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage
-   * without an image refiner,
-   * a noise estimate that declined (e.g. JPEG — supply a known noise level
-   * in `uncertainty`).
-   */
-  position_covariance: PositionCovariance | null;
   /** Grid label `(u, v)` — always present for a chessboard corner. */
   grid: Coord;
   /** Index into the input `corners` slice that produced this corner. */
@@ -393,7 +339,7 @@ export interface ChessboardDetection {
   corners: ChessboardCorner[];
   /** Grid pitch in pixels; `null` only on results built without a seed. */
   cell_size: number | null;
-  /** Localization quality of `corners`. */
+  /** Agreement of `corners` with their grid neighbours. */
   quality: DetectionQuality;
 }
 
@@ -412,14 +358,6 @@ export interface MarkerDetection {
 
 export interface CharucoCorner {
   position: Point2;
-  /**
-   * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage
-   * without an image refiner,
-   * a noise estimate that declined (e.g. JPEG — supply a known noise level
-   * in `uncertainty`).
-   */
-  position_covariance: PositionCovariance | null;
   grid: Coord;
   id: number;
   target_position: Point2;
@@ -431,20 +369,12 @@ export interface CharucoDetection {
   /** Markers consistent with `alignment` (inliers of the chosen hypothesis). */
   markers: MarkerDetection[];
   alignment: GridAlignment;
-  /** Localization quality of `corners`. */
+  /** Agreement of `corners` with their grid neighbours. */
   quality: DetectionQuality;
 }
 
 export interface MarkerBoardCorner {
   position: Point2;
-  /**
-   * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage
-   * without an image refiner,
-   * a noise estimate that declined (e.g. JPEG — supply a known noise level
-   * in `uncertainty`).
-   */
-  position_covariance: PositionCovariance | null;
   grid: Coord;
   id: number | null;
   target_position: Point2 | null;
@@ -454,7 +384,7 @@ export interface MarkerBoardCorner {
 export interface MarkerBoardDetection {
   corners: MarkerBoardCorner[];
   alignment: GridAlignment | null;
-  /** Localization quality of `corners`. */
+  /** Agreement of `corners` with their grid neighbours. */
   quality: DetectionQuality;
 }
 
@@ -499,14 +429,6 @@ export interface PuzzleBoardDecodeInfo {
 
 export interface PuzzleBoardCorner {
   position: Point2;
-  /**
-   * Covariance of `position` in px² (image frame), or `null` when the corner
-   * detector measured none: uncertainty off (the default), an upscale stage
-   * without an image refiner,
-   * a noise estimate that declined (e.g. JPEG — supply a known noise level
-   * in `uncertainty`).
-   */
-  position_covariance: PositionCovariance | null;
   grid: Coord;
   id: number;
   target_position: Point2;
@@ -517,7 +439,7 @@ export interface PuzzleBoardDetection {
   corners: PuzzleBoardCorner[];
   alignment: GridAlignment;
   decode: PuzzleBoardDecodeInfo;
-  /** Localization quality of `corners`. */
+  /** Agreement of `corners` with their grid neighbours. */
   quality: DetectionQuality;
 }
 
@@ -526,164 +448,57 @@ export interface PuzzleBoardDetection {
 // ---------------------------------------------------------------------------
 
 /**
- * @deprecated chess-corners 3.0 keeps `"canonical"` only. For blurred boards
- * lower {@link ChessConfig.threshold} instead.
+ * Image copy the corner search runs on: a smaller one is faster on large
+ * images, a larger one finds the corners of small squares. Positions are always
+ * pixels of the input image.
  */
-export type ChessRing = "canonical" | "broad";
+export type SearchScale = "half" | "full" | "double" | "triple" | "quadruple";
+
+/**
+ * What happens to a corner the image refiner rejects: `"drop"` it, or keep it at
+ * the center of mass of the detector's response.
+ */
+export type OnReject = "drop" | "keep_center_of_mass";
+
+/** Quadratic saddle-surface fit on the image patch. */
+export interface SaddlePoint {
+  /** Half-size of the patch in image pixels, `1` to `255`. */
+  radius: number;
+  /**
+   * `"drop"` when omitted. `default_chess_config()` has
+   * `"keep_center_of_mass"`, so a config with its own refiner has to say it.
+   */
+  on_reject?: OnReject;
+}
+
+/** The image refiner that places each corner. */
+export type ImageRefiner = { saddle_point: SaddlePoint };
+
+/**
+ * Method that fits the two grid axes of each corner. `"disk_fit"` is more
+ * accurate and several times slower.
+ */
 export type OrientationMethod = "ring_fit" | "disk_fit";
 
 /**
- * The image noise level a propagated covariance is expressed with:
- * `"estimate"` (from each image; unreliable on demosaiced or JPEG input) or
- * `{ known: σ }`, the image's total pixel noise in gray levels (`>= 0`).
- *
- * @deprecated It serves only {@link Uncertainty}.
- */
-export type NoiseLevel = "estimate" | { known: number };
-
-/**
- * Which position uncertainty each corner reports. `"off"` (the default)
- * reports no position covariance and makes no noise estimate;
- * `{ propagated: { noise } }` propagates the image noise through each corner's
- * localizer and adds a per-localizer systematic term. Corner positions are
- * identical under both.
- *
- * @deprecated The covariance does not tell accurate corners from inaccurate
- * ones, and chess-corners 3.0 removes it. To weight corners, use one constant
- * for all of them.
- */
-export type Uncertainty = "off" | { propagated: { noise: NoiseLevel } };
-
-/** The ChESS detector's own localizer: center of mass of the response map. */
-export interface CenterOfMassConfig {
-  /** @deprecated chess-corners 3.0 fixes it at 2. */
-  radius: number;
-}
-
-/** Quadratic saddle-surface fit on the image patch. */
-export interface SaddlePointConfig {
-  radius: number;
-  /** @deprecated chess-corners 3.0 fixes it at 0.001. */
-  det_margin: number;
-  /** @deprecated chess-corners 3.0 fixes it at 1.5. */
-  max_offset: number;
-  /** @deprecated chess-corners 3.0 fixes it at 0.0001. */
-  min_abs_det: number;
-}
-
-/**
- * The optional image-refinement stage ({@link ChessConfig.refiner}), an
- * externally tagged union exactly as Rust's `chess_corners::ImageRefiner`
- * serialises, e.g.
- * `{ saddle_point: { radius: 2, det_margin: 1e-3, max_offset: 1.5, min_abs_det: 1e-4 } }`.
- * That one is the workspace default. On ChESS it replaces the center of mass
- * and starts from the integer response peak; a corner it rejects follows
- * {@link ChessStrategyConfig.on_refiner_reject}.
- */
-export type ImageRefiner = { saddle_point: SaddlePointConfig };
-
-/**
- * Pre-pipeline integer upscaling: `"disabled"`, or `{ fixed: k }` with
- * `k` in `{2, 3, 4}`.
- */
-export type UpscaleConfig = "disabled" | { fixed: number };
-
-export type MultiscaleConfig =
-  | "single_scale"
-  | {
-      pyramid: {
-        /** @deprecated chess-corners 3.0 fixes it at 2, the value to set now. */
-        levels: number;
-        /** @deprecated chess-corners 3.0 fixes it at 128. */
-        min_size: number;
-        /** @deprecated chess-corners 3.0 fixes it at 3. */
-        refinement_radius: number;
-      };
-    };
-
-/**
- * What a ChESS detection does with a corner the image refiner rejects:
- * `"keep_center_of_mass"` (the workspace default) keeps it at the ChESS
- * center-of-mass position, `"drop"` drops it. Ignored without an image
- * refiner.
- */
-export type OnRefinerReject = "drop" | "keep_center_of_mass";
-
-/** Strategy payload nested under {@link ChessConfig.strategy}. */
-export interface ChessStrategyConfig {
-  /** @deprecated See {@link ChessRing}. */
-  ring: ChessRing;
-  /** @deprecated See {@link CenterOfMassConfig}. */
-  center_of_mass: CenterOfMassConfig;
-  /** Omitted means `"drop"`, the `chess-corners` default. */
-  on_refiner_reject?: OnRefinerReject;
-}
-
-/**
- * 3-point subpixel fit of the Radon response-map peak.
- *
- * @deprecated See {@link RadonConfig}.
- */
-export type PeakFitMode = "parabolic" | "gaussian";
-
-/**
- * Whole-image Radon detector payload nested under {@link ChessConfig.strategy}.
- *
- * @deprecated chess-corners 3.0 removes the Radon detector. Use the `chess`
- * strategy, with `upscale: { fixed: 2 }` for small squares.
- */
-export interface RadonConfig {
-  ray_radius: number;
-  image_upsample: number;
-  response_blur_radius: number;
-  peak_fit: PeakFitMode;
-}
-
-export type DetectionStrategy = { chess: ChessStrategyConfig } | { radon: RadonConfig };
-
-/**
- * Shared NMS / peak-clustering thresholds, honoured by every strategy.
- *
- * @deprecated chess-corners 3.0 fixes both at 2.
- */
-export interface DetectionParams {
-  nms_radius: number;
-  min_cluster_size: number;
-}
-
-/**
- * Mirrors the Rust `chess_corners::DetectorConfig` serde shape 1:1 — this is
- * the exact JSON the WASM entry points accept.
+ * Corner detector configuration (Rust `DetectorConfig`). An omitted key, or one
+ * that is `undefined`, has its `default_chess_config()` value. So has every key
+ * when a function gets `null` in place of the config.
  */
 export interface ChessConfig {
-  strategy: DetectionStrategy;
   /**
-   * Acceptance threshold. The ChESS strategy reads it as an absolute floor on
-   * the raw response; Radon reads it as a fraction of the per-frame maximum.
-   * A plain number since chess-corners 1.0 — there is no longer a tagged
-   * `{ absolute } | { relative }` form, and ChESS has no relative mode.
+   * A corner needs a response above it, `>= 0`. Lower it to get fainter
+   * corners, raise it to get fewer false ones.
    */
-  threshold: number;
-  /** @deprecated See {@link DetectionParams}. */
-  detection: DetectionParams;
-  multiscale: MultiscaleConfig;
-  upscale: UpscaleConfig;
-  /** `null` skips the per-corner axis fit; descriptors then carry no axes. */
-  orientation_method: OrientationMethod | null;
-  /** @deprecated chess-corners 3.0 fixes it at 3. */
-  merge_radius: number;
-  /**
-   * Image-refinement stage, or `null` / omitted to keep the detector's own
-   * localizer (ChESS center of mass, Radon peak fit). `default_chess_config()`
-   * sets the saddle-point refiner.
-   */
+  threshold?: number;
+  scale?: SearchScale;
+  /** `null` keeps every corner at the center of mass of the response. */
   refiner?: ImageRefiner | null;
   /**
-   * Which position uncertainty each corner reports. Default `"off"`.
-   *
-   * @deprecated See {@link Uncertainty}.
+   * `null` skips the axis fit. Only `detect_corners` accepts it: without the
+   * axes no board can be found, so every other function throws.
    */
-  uncertainty?: Uncertainty;
+  orientation?: OrientationMethod | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -837,11 +652,9 @@ export interface CharucoParams {
   /**
    * ChESS corner front-end for the main detection pass.
    *
-   * Defaults to the workspace default config. Set
-   * `multiscale: { pyramid: … }` for coarse-to-fine detection on large
-   * frames, or `upscale: { fixed: 2 }` for low-resolution boards whose
-   * corners fall inside the ChESS ring margin. A `chess_cfg` argument passed
-   * to a `detect_*` call overrides this field.
+   * Defaults to `default_chess_config()`. Set `scale: "half"` for speed on
+   * large frames, or `scale: "double"` for boards with small squares. A
+   * `chess_cfg` argument passed to a `detect_*` call overrides this field.
    */
   chess: ChessConfig;
   px_per_square: number;
@@ -908,11 +721,9 @@ export interface MarkerBoardParams {
   /**
    * ChESS corner front-end for the main detection pass.
    *
-   * Defaults to the workspace default config. Set
-   * `multiscale: { pyramid: … }` for coarse-to-fine detection on large
-   * frames, or `upscale: { fixed: 2 }` for low-resolution boards whose
-   * corners fall inside the ChESS ring margin. A `chess_cfg` argument passed
-   * to a `detect_*` call overrides this field.
+   * Defaults to `default_chess_config()`. Set `scale: "half"` for speed on
+   * large frames, or `scale: "double"` for boards with small squares. A
+   * `chess_cfg` argument passed to a `detect_*` call overrides this field.
    */
   chess: ChessConfig;
 
@@ -1019,7 +830,6 @@ export interface PuzzlePoleParams {
 /** One decoded corner on a PuzzlePole (Rust `PuzzlePoleCorner`). */
 export interface PuzzlePoleCorner {
   position: Point2;
-  position_covariance?: PositionCovariance | null;
   grid: Coord;
   id: number;
   surface_position: Point2;
@@ -1033,18 +843,15 @@ export interface PuzzlePoleDetection {
   alignment: GridAlignment;
   decode: PuzzleBoardDecodeInfo;
   spec: PuzzlePoleSpec;
-  quality: DetectionQuality;
 }
 
 export interface PuzzleBoardParams {
   /**
    * ChESS corner front-end for the main detection pass.
    *
-   * Defaults to the workspace default config. Set
-   * `multiscale: { pyramid: … }` for coarse-to-fine detection on large
-   * frames, or `upscale: { fixed: 2 }` for low-resolution boards whose
-   * corners fall inside the ChESS ring margin. A `chess_cfg` argument passed
-   * to a `detect_*` call overrides this field.
+   * Defaults to `default_chess_config()`. Set `scale: "half"` for speed on
+   * large frames, or `scale: "double"` for boards with small squares. A
+   * `chess_cfg` argument passed to a `detect_*` call overrides this field.
    */
   chess: ChessConfig;
   chessboard: ChessboardParams;
@@ -1335,7 +1142,6 @@ export type BlurDecline =
 /** Full per-corner photometric fit output (Rust `CornerPhotometricFit`). */
 export interface CornerPhotometricFit {
   position: Point2;
-  position_covariance: PositionCovariance;
   axes: [AxisEstimate, AxisEstimate];
   blur: CornerBlur | null;
   blur_decline: BlurDecline | null;

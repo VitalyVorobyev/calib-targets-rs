@@ -1,3 +1,4 @@
+use ::calib_targets::core::check_board_chess_config;
 use ::calib_targets::{charuco, chessboard, detect, marker, puzzleboard};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
@@ -16,7 +17,6 @@ use crate::{
 struct TopologicalCornerPayload {
     index: usize,
     position: [f32; 2],
-    position_covariance: Option<::calib_targets::core::PositionCovariance>,
     axes: [::calib_targets::core::AxisEstimate; 2],
     strength: f32,
 }
@@ -53,7 +53,7 @@ pub(crate) fn detect_charuco(
 ///   image: 2D numpy.ndarray[uint8] (H, W) grayscale image.
 ///   corners: list of `ChessCorner`-shaped dicts (see
 ///     `trace_chessboard_topological`'s `"corners"` output, or a custom
-///     upstream). `params.chess` is not read: `corners` is taken as given.
+///     upstream). Of `params.chess` only the refiner is used: `corners` is taken as given.
 ///   params: dict with CharucoParams fields (must include `board`).
 ///
 /// Returns:
@@ -97,8 +97,6 @@ pub(crate) fn detect_chessboard(
     let params = chessboard_params_from_py(params)?;
     let chess_cfg = chess_cfg_from_py(chess_cfg)?;
 
-    // The facade helper also records the frame's noise level on the result's
-    // `quality`.
     let result = py.detach(move || detect::detect_chessboard(&img.view(), &chess_cfg, &params));
     detection_result_to_py(py, result)
 }
@@ -131,8 +129,9 @@ pub(crate) fn detect_chessboard_all(
     let params = chessboard_params_from_py(params)?;
     let chess_cfg = chess_cfg_from_py(chess_cfg)?;
 
-    let results =
-        py.detach(move || detect::detect_chessboard_all(&img.view(), &chess_cfg, &params));
+    let results = py
+        .detach(move || detect::detect_chessboard_all(&img.view(), &chess_cfg, &params))
+        .map_err(|err| value_error(err.to_string()))?;
     let json =
         serde_json::to_value(results).map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
     json_to_py(py, &json)
@@ -158,16 +157,18 @@ pub(crate) fn trace_chessboard_topological(
     let height = img.height as u32;
     let params = chessboard_params_from_py(params)?;
     let chess_cfg = chess_cfg_from_py(chess_cfg)?;
+    check_board_chess_config(&chess_cfg).map_err(|err| value_error(err.to_string()))?;
 
+    let corners = py
+        .detach(move || detect::detect_corners(&img.view(), &chess_cfg))
+        .map_err(|err| value_error(err.to_string()))?;
     let payload = py.detach(move || -> Result<Value, String> {
-        let corners = detect::detect_corners(&img.view(), &chess_cfg);
         let corner_payload: Vec<TopologicalCornerPayload> = corners
             .iter()
             .enumerate()
             .map(|(index, c)| TopologicalCornerPayload {
                 index,
                 position: [c.position.x, c.position.y],
-                position_covariance: c.position_covariance,
                 axes: c.axes,
                 strength: c.strength,
             })
@@ -247,7 +248,7 @@ pub(crate) fn detect_marker_board(
 ///   image: 2D numpy.ndarray[uint8] (H, W) grayscale image.
 ///   corners: list of `ChessCorner`-shaped dicts (see
 ///     `trace_chessboard_topological`'s `"corners"` output, or a custom
-///     upstream). `params.chess` is not read: `corners` is taken as given.
+///     upstream). `params.chess` is only validated: `corners` is taken as given.
 ///   params: dict with MarkerBoardParams fields, or None for defaults.
 ///
 /// Returns:
@@ -301,7 +302,7 @@ pub(crate) fn detect_puzzleboard(
 ///   image: 2D numpy.ndarray[uint8] (H, W) grayscale image.
 ///   corners: list of `ChessCorner`-shaped dicts (see
 ///     `trace_chessboard_topological`'s `"corners"` output, or a custom
-///     upstream). `params.chess` is not read: `corners` is taken as given.
+///     upstream). `params.chess` is only validated: `corners` is taken as given.
 ///   params: dict with PuzzleBoardParams fields (must include `board`).
 ///
 /// Returns:

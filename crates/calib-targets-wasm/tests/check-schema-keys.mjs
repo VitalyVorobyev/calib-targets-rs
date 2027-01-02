@@ -26,8 +26,8 @@
 //      schema `oneOf` / `enum` of unit strings and single-key objects (serde's
 //      externally tagged enums), the declared variant tags — `"name"` for a
 //      string literal, `{name}` for a single-key object — must equal the
-//      schema's. A missing variant (`DetectionStrategy` without `radon`) or a
-//      wrong encoding (`{ mode: "fixed" }` for `{ fixed: k }`) fails here.
+//      schema's. A missing variant (`SearchScale` without `quadruple`) or a
+//      wrong encoding (`{ kind: "saddle_point" }` for `{ saddle_point: … }`) fails here.
 //
 // Field *value* types beyond names (numbers vs strings, inline object shapes)
 // are left to the construction check in `typescript-extras.check.ts` and the
@@ -54,14 +54,11 @@ for (const file of readdirSync(schemaDir).filter((f) => f.endsWith(".json"))) {
 }
 
 // Declarations whose name differs from the Rust type they mirror. `ChessConfig`
-// is the TypeScript name of `chess_corners::DetectorConfig`, and
-// `ChessStrategyConfig` that of the inner `chess_corners::ChessConfig` (the
-// strategy payload), so both are looked up by their Rust names. The printable
+// is the TypeScript name of `chess_corners::DetectorConfig`. The printable
 // model's `TargetSpec` is declared as `PrintableTargetSpec` to keep the one flat
 // TypeScript namespace unambiguous.
 const rustName = {
   ChessConfig: "DetectorConfig",
-  ChessStrategyConfig: "ChessConfig",
   PrintableTargetSpec: "TargetSpec",
 };
 

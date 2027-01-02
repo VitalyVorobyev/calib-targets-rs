@@ -15,7 +15,6 @@ export function CornerTable({
 }) {
   const hasGrid = rows.some((row) => row.grid !== null);
   const hasTargetId = rows.some((row) => row.targetId !== null);
-  const hasSigma = rows.some((row) => row.sigma !== null);
 
   const columns: Column<CornerRow>[] = [
     {
@@ -57,18 +56,6 @@ export function CornerTable({
       sortValue: (row) => row.score,
       sortable: true,
     },
-    ...(hasSigma
-      ? [
-          {
-            key: "sigma",
-            header: "σ max",
-            numeric: true,
-            cell: (row: CornerRow) => (row.sigma === null ? "" : fixed(3)(row.sigma)),
-            sortValue: (row: CornerRow) => row.sigma,
-            sortable: true,
-          },
-        ]
-      : []),
   ];
 
   return (

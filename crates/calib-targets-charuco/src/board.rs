@@ -139,6 +139,10 @@ pub enum CharucoBoardError {
     /// The embedded chessboard detector configuration is invalid.
     #[error("invalid chessboard configuration: {0}")]
     Chessboard(#[from] calib_targets_chessboard::ChessboardParamsError),
+    /// The corner detector configuration
+    /// ([`CharucoParams::chess`](crate::CharucoParams::chess)) is invalid.
+    #[error("invalid corner detector configuration: {0}")]
+    ChessConfig(#[from] calib_targets_core::ChessConfigError),
 }
 
 /// Errors from loading a board specification via [`load_board_spec_any`].

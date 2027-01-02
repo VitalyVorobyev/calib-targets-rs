@@ -354,7 +354,8 @@ fn run_one(ctx: &RunCtx<'_>) -> (CharucoFrameReport, Option<FrameDiag>) {
 
     let t_total = Instant::now();
     let t_chess = Instant::now();
-    let corners: Vec<Corner> = detect_corners(&view, chess_cfg);
+    let corners: Vec<Corner> =
+        detect_corners(&view, chess_cfg).expect("the built-in corner config is valid");
     let chess_ms = t_chess.elapsed().as_secs_f32() * 1000.0;
 
     let t_detect = Instant::now();

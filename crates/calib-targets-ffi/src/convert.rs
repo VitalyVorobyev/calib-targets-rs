@@ -16,24 +16,24 @@ use crate::types::{
     ct_detection_quality_t, ct_dictionary_id_t, ct_grid_alignment_t, ct_grid_coords_t,
     ct_grid_transform_t, ct_labeled_corner_t, ct_marker_board_layout_t, ct_marker_board_params_t,
     ct_marker_circle_spec_t, ct_marker_detection_t, ct_marker_layout_t, ct_optional_f32_t,
-    ct_optional_u32_t, ct_point2f_t, ct_position_covariance_t, ct_puzzleboard_decode_config_t,
-    ct_puzzleboard_params_t, ct_puzzleboard_scoring_mode_t, ct_puzzleboard_search_mode_t,
-    ct_puzzleboard_spec_t, ct_puzzleboard_symmetry_mode_t, ct_uncertainty_t, ct_upscale_config_t,
-    CT_CIRCLE_POLARITY_BLACK, CT_CIRCLE_POLARITY_WHITE, CT_DICTIONARY_DICT_4X4_100,
-    CT_DICTIONARY_DICT_4X4_1000, CT_DICTIONARY_DICT_4X4_250, CT_DICTIONARY_DICT_4X4_50,
-    CT_DICTIONARY_DICT_5X5_100, CT_DICTIONARY_DICT_5X5_1000, CT_DICTIONARY_DICT_5X5_250,
-    CT_DICTIONARY_DICT_5X5_50, CT_DICTIONARY_DICT_6X6_100, CT_DICTIONARY_DICT_6X6_1000,
-    CT_DICTIONARY_DICT_6X6_250, CT_DICTIONARY_DICT_6X6_50, CT_DICTIONARY_DICT_7X7_100,
-    CT_DICTIONARY_DICT_7X7_1000, CT_DICTIONARY_DICT_7X7_250, CT_DICTIONARY_DICT_7X7_50,
-    CT_DICTIONARY_DICT_APRILTAG_16H5, CT_DICTIONARY_DICT_APRILTAG_25H9,
+    ct_optional_u32_t, ct_point2f_t, ct_puzzleboard_decode_config_t, ct_puzzleboard_params_t,
+    ct_puzzleboard_scoring_mode_t, ct_puzzleboard_search_mode_t, ct_puzzleboard_spec_t,
+    ct_puzzleboard_symmetry_mode_t, CT_CIRCLE_POLARITY_BLACK, CT_CIRCLE_POLARITY_WHITE,
+    CT_DICTIONARY_DICT_4X4_100, CT_DICTIONARY_DICT_4X4_1000, CT_DICTIONARY_DICT_4X4_250,
+    CT_DICTIONARY_DICT_4X4_50, CT_DICTIONARY_DICT_5X5_100, CT_DICTIONARY_DICT_5X5_1000,
+    CT_DICTIONARY_DICT_5X5_250, CT_DICTIONARY_DICT_5X5_50, CT_DICTIONARY_DICT_6X6_100,
+    CT_DICTIONARY_DICT_6X6_1000, CT_DICTIONARY_DICT_6X6_250, CT_DICTIONARY_DICT_6X6_50,
+    CT_DICTIONARY_DICT_7X7_100, CT_DICTIONARY_DICT_7X7_1000, CT_DICTIONARY_DICT_7X7_250,
+    CT_DICTIONARY_DICT_7X7_50, CT_DICTIONARY_DICT_APRILTAG_16H5, CT_DICTIONARY_DICT_APRILTAG_25H9,
     CT_DICTIONARY_DICT_APRILTAG_36H10, CT_DICTIONARY_DICT_APRILTAG_36H11,
     CT_DICTIONARY_DICT_ARUCO_MIP_36H12, CT_DICTIONARY_DICT_ARUCO_ORIGINAL, CT_FALSE,
-    CT_MARKER_LAYOUT_OPENCV_CHARUCO, CT_PUZZLEBOARD_SCORING_MODE_HARD_WEIGHTED,
+    CT_IMAGE_REFINER_NONE, CT_IMAGE_REFINER_SADDLE_POINT, CT_MARKER_LAYOUT_OPENCV_CHARUCO,
+    CT_ON_REJECT_DROP, CT_ON_REJECT_KEEP_CENTER_OF_MASS, CT_ORIENTATION_DISK_FIT,
+    CT_ORIENTATION_RING_FIT, CT_PUZZLEBOARD_SCORING_MODE_HARD_WEIGHTED,
     CT_PUZZLEBOARD_SCORING_MODE_SOFT_LOG_LIKELIHOOD, CT_PUZZLEBOARD_SEARCH_MODE_FIXED_BOARD,
     CT_PUZZLEBOARD_SEARCH_MODE_FULL, CT_PUZZLEBOARD_SYMMETRY_MODE_ROTATIONS,
-    CT_PUZZLEBOARD_SYMMETRY_MODE_ROTATIONS_AND_REFLECTIONS, CT_REFINER_KIND_CENTER_OF_MASS,
-    CT_REFINER_KIND_SADDLE_POINT, CT_TRUE, CT_UNCERTAINTY_OFF, CT_UNCERTAINTY_PROPAGATED,
-    CT_UPSCALE_MODE_DISABLED, CT_UPSCALE_MODE_FIXED,
+    CT_PUZZLEBOARD_SYMMETRY_MODE_ROTATIONS_AND_REFLECTIONS, CT_SCALE_DOUBLE, CT_SCALE_FULL,
+    CT_SCALE_HALF, CT_SCALE_QUADRUPLE, CT_SCALE_TRIPLE, CT_TRUE,
 };
 use crate::validate::{
     flag_to_bool, require_finite, require_fraction, require_nonnegative, require_positive,
@@ -43,10 +43,10 @@ use calib_targets::charuco::{CharucoBoardSpec, CharucoParams, MarkerLayout};
 use calib_targets::chessboard::{
     ChessboardAdvancedTuning, ChessboardCorner, ChessboardParams as ChessboardDetectorParams,
 };
-use calib_targets::core::{
-    Coord, DetectionQuality, GridAlignment, LabeledCorner, PositionCovariance,
+use calib_targets::core::{Coord, DetectionQuality, GridAlignment, LabeledCorner};
+use calib_targets::detect::{
+    default_chess_config, DetectorConfig, OnReject, OrientationMethod, SaddlePoint, SearchScale,
 };
-use calib_targets::detect::DetectorConfig;
 use calib_targets::marker::{
     CellCoords, CircleMatchParams, CirclePolarity, CircleScoreParams, MarkerBoardDetectError,
     MarkerBoardParams, MarkerBoardSpec, MarkerCircleSpec,
@@ -55,209 +55,57 @@ use calib_targets::puzzleboard::{
     PuzzleBoardDecodeConfig, PuzzleBoardParams, PuzzleBoardScoringMode, PuzzleBoardSearchMode,
     PuzzleBoardSpec, PuzzleBoardSpecError, PuzzleBoardSymmetryMode,
 };
-// Advanced ChESS tuning types are imported from `chess-corners` directly —
-// the `calib-targets` facade re-exports only `DetectorConfig` +
-// `OrientationMethod`.
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
-use chess_corners::{CenterOfMassConfig, ChessRing, NoiseLevel, Uncertainty};
-use chess_corners::{
-    ImageRefiner, MultiscaleConfig, OnRefinerReject, SaddlePointConfig, UpscaleConfig,
-};
 
 // ─── Shared ChESS config ────────────────────────────────────────────────────
 
-/// The C refiner selection, lowered onto `chess-corners`' two stages: the
-/// ChESS center-of-mass tuning and the optional image refiner.
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
-pub(crate) struct ConvertedRefiner {
-    pub(crate) center_of_mass: CenterOfMassConfig,
-    pub(crate) image_refiner: Option<ImageRefiner>,
-}
-
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
-pub(crate) fn convert_refiner_kind(
-    value: crate::types::ct_refiner_kind_t,
-    cfg: &crate::types::ct_refiner_config_t,
-) -> FfiResult<ConvertedRefiner> {
-    match value {
-        CT_REFINER_KIND_CENTER_OF_MASS => {
-            if cfg.center_of_mass.radius < 0 {
-                return Err(FfiError::config_error(
-                    "refiner.center_of_mass.radius must be >= 0",
-                ));
-            }
-            let mut center_of_mass = CenterOfMassConfig::default();
-            center_of_mass.radius = cfg.center_of_mass.radius;
-            Ok(ConvertedRefiner {
-                center_of_mass,
-                image_refiner: None,
-            })
-        }
-        CT_REFINER_KIND_SADDLE_POINT => {
-            if cfg.saddle_point.radius < 0 {
-                return Err(FfiError::config_error(
-                    "refiner.saddle_point.radius must be >= 0",
-                ));
-            }
-            let mut out = SaddlePointConfig::default();
-            out.radius = cfg.saddle_point.radius;
-            out.det_margin = require_nonnegative(
-                cfg.saddle_point.det_margin,
-                "refiner.saddle_point.det_margin",
-            )?;
-            out.max_offset = require_nonnegative(
-                cfg.saddle_point.max_offset,
-                "refiner.saddle_point.max_offset",
-            )?;
-            out.min_abs_det = require_positive(
-                cfg.saddle_point.min_abs_det,
-                "refiner.saddle_point.min_abs_det",
-            )?;
-            // A corner the saddle-point fit rejects keeps its center-of-mass
-            // position, tuned like the center-of-mass refiner.
-            if cfg.center_of_mass.radius < 0 {
-                return Err(FfiError::config_error(
-                    "refiner.center_of_mass.radius must be >= 0",
-                ));
-            }
-            let mut center_of_mass = CenterOfMassConfig::default();
-            center_of_mass.radius = cfg.center_of_mass.radius;
-            Ok(ConvertedRefiner {
-                center_of_mass,
-                image_refiner: Some(ImageRefiner::SaddlePoint(out)),
-            })
-        }
-        other => Err(FfiError::config_error(format!(
-            "refiner.kind must be a valid ct_refiner_kind_t constant, got {other}"
-        ))),
-    }
-}
-
-/// Validate the C pyramid shape and lower it to the `(levels, min_size)` pair
-/// that `MultiscaleConfig::Pyramid` takes.
-///
-/// chess-corners 1.0 no longer re-exports a `PyramidParams` type (it moved to
-/// the `box-image-pyramid` crate and is not part of the facade surface), so
-/// the validated values are returned directly rather than through an
-/// intermediate struct. The C-visible shape is unchanged.
-fn convert_pyramid_params(params: &crate::types::ct_pyramid_params_t) -> FfiResult<(u8, usize)> {
-    if params.num_levels == 0 {
-        return Err(FfiError::config_error(
-            "chess.multiscale.pyramid.num_levels must be > 0",
-        ));
-    }
-    if params.min_size == 0 {
-        return Err(FfiError::config_error(
-            "chess.multiscale.pyramid.min_size must be > 0",
-        ));
-    }
-    let num_levels = u8::try_from(params.num_levels).map_err(|_| {
-        FfiError::config_error("chess.multiscale.pyramid.num_levels must fit into uint8_t")
-    })?;
-    Ok((num_levels, params.min_size))
-}
-
-fn convert_upscale_config(config: &ct_upscale_config_t) -> FfiResult<UpscaleConfig> {
-    let cfg = match config.mode {
-        CT_UPSCALE_MODE_DISABLED => UpscaleConfig::disabled(),
-        CT_UPSCALE_MODE_FIXED => UpscaleConfig::fixed(config.factor),
-        other => {
-            return Err(FfiError::config_error(format!(
-                "chess.upscale.mode must be a valid ct_upscale_mode_t constant, got {other}"
-            )))
-        }
-    };
-    cfg.validate()
-        .map_err(|err| FfiError::config_error(format!("chess.upscale.{err}")))?;
-    Ok(cfg)
-}
-
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
-fn convert_uncertainty(
-    uncertainty: ct_uncertainty_t,
-    noise_sigma: Option<f32>,
-) -> FfiResult<Uncertainty> {
-    match uncertainty {
-        CT_UNCERTAINTY_OFF => match noise_sigma {
-            None => Ok(Uncertainty::Off),
-            Some(_) => Err(FfiError::config_error(
-                "chess.noise_sigma is read only under CT_UNCERTAINTY_PROPAGATED; \
-                 leave it unset under CT_UNCERTAINTY_OFF",
-            )),
-        },
-        CT_UNCERTAINTY_PROPAGATED => Ok(Uncertainty::Propagated {
-            noise: noise_sigma.map_or(NoiseLevel::Estimate, NoiseLevel::Known),
-        }),
-        other => Err(FfiError::config_error(format!(
-            "chess.uncertainty must be a valid ct_uncertainty_t constant, got {other}"
-        ))),
-    }
-}
-
-#[allow(deprecated, reason = "C fields, until chess-corners 3.0")]
 pub(crate) fn convert_chess_config(config: &ct_chess_config_t) -> FfiResult<DetectorConfig> {
-    // Lower the flat C `ct_chess_params_t` directly onto the strategy-typed
-    // `DetectorConfig`. The flat shape (`use_radius10`, `threshold`,
-    // `nms_radius`, `min_cluster_size`, `refiner`) is split across the ChESS
-    // strategy, the shared `DetectionParams`, and the top-level threshold.
-    let params = &config.params;
-    let use_radius10 = flag_to_bool(params.use_radius10, "chess.params.use_radius10")?;
-    let threshold = require_nonnegative(params.threshold, "chess.params.threshold")?;
-    let nms_radius = params.nms_radius;
-    let min_cluster_size = params.min_cluster_size;
-    let refiner = convert_refiner_kind(params.refiner.kind, &params.refiner)?;
-    let ring = if use_radius10 {
-        ChessRing::Broad
-    } else {
-        ChessRing::Canonical
+    let unknown = |field: &str, tag: u32| {
+        FfiError::config_error(format!(
+            "chess.{field} is not one of its constants, got {tag}"
+        ))
     };
-
-    let (pyramid_levels, pyramid_min_size) = convert_pyramid_params(&config.multiscale.pyramid)?;
-    let merge_radius = require_nonnegative(
-        config.multiscale.merge_radius,
-        "chess.multiscale.merge_radius",
-    )?;
-    let upscale = convert_upscale_config(&config.upscale)?;
-    let noise_sigma = optional_f32_to_option(&config.noise_sigma, "chess.noise_sigma")?
-        .map(|sigma| require_nonnegative(sigma, "chess.noise_sigma"))
-        .transpose()?;
-    let uncertainty = convert_uncertainty(config.uncertainty, noise_sigma)?;
-
-    // A 1-level pyramid is a no-op; collapse it to `SingleScale` so the
-    // detector skips the pyramid path entirely.
-    let multiscale = if pyramid_levels <= 1 {
-        MultiscaleConfig::SingleScale
-    } else {
-        MultiscaleConfig::Pyramid {
-            levels: pyramid_levels,
-            min_size: pyramid_min_size,
-            refinement_radius: config.multiscale.refinement_radius,
+    let mut out = default_chess_config().with_threshold(config.threshold);
+    out.scale = match config.scale {
+        CT_SCALE_HALF => SearchScale::Half,
+        CT_SCALE_FULL => SearchScale::Full,
+        CT_SCALE_DOUBLE => SearchScale::Double,
+        CT_SCALE_TRIPLE => SearchScale::Triple,
+        CT_SCALE_QUADRUPLE => SearchScale::Quadruple,
+        other => return Err(unknown("scale", other)),
+    };
+    let on_reject = match config.on_reject {
+        CT_ON_REJECT_DROP => OnReject::Drop,
+        CT_ON_REJECT_KEEP_CENTER_OF_MASS => OnReject::KeepCenterOfMass,
+        other => return Err(unknown("on_reject", other)),
+    };
+    out.refiner = match config.refiner {
+        CT_IMAGE_REFINER_NONE => None,
+        CT_IMAGE_REFINER_SADDLE_POINT => {
+            let radius = i32::try_from(config.refiner_radius).unwrap_or(i32::MAX);
+            Some(SaddlePoint::new(radius).with_on_reject(on_reject).into())
         }
+        other => return Err(unknown("refiner", other)),
     };
+    out.orientation = match config.orientation {
+        CT_ORIENTATION_RING_FIT => Some(OrientationMethod::RingFit),
+        CT_ORIENTATION_DISK_FIT => Some(OrientationMethod::DiskFit),
+        other => return Err(unknown("orientation", other)),
+    };
+    out.validate()
+        .map_err(|err| FfiError::config_error(format!("chess: {err}")))?;
+    Ok(out)
+}
 
-    let detector = DetectorConfig::chess()
-        .with_threshold(threshold)
-        .with_multiscale(multiscale)
-        .with_upscale(upscale)
-        .with_merge_radius(merge_radius)
-        // `nms_radius` / `min_cluster_size` live on the shared `DetectionParams`.
-        .with_detection(|d| {
-            d.nms_radius = nms_radius;
-            d.min_cluster_size = min_cluster_size;
-        })
-        .with_chess(|c| {
-            c.ring = ring;
-            c.center_of_mass = refiner.center_of_mass;
-            // As in the workspace default: a corner the saddle-point refiner
-            // rejects keeps its center-of-mass position (inert without the
-            // refiner).
-            c.on_refiner_reject = OnRefinerReject::KeepCenterOfMass;
-        })
-        .with_uncertainty(uncertainty);
-    Ok(match refiner.image_refiner {
-        Some(image_refiner) => detector.with_refiner(image_refiner),
-        None => detector,
-    })
+/// `default_chess_config()` as its C struct. A test converts it back.
+pub(crate) fn chess_config_default_values() -> ct_chess_config_t {
+    ct_chess_config_t {
+        threshold: default_chess_config().threshold,
+        scale: CT_SCALE_FULL,
+        refiner: CT_IMAGE_REFINER_SADDLE_POINT,
+        refiner_radius: 2,
+        on_reject: CT_ON_REJECT_KEEP_CENTER_OF_MASS,
+        orientation: CT_ORIENTATION_RING_FIT,
+    }
 }
 
 // ─── Optional wrappers ──────────────────────────────────────────────────────
@@ -625,6 +473,12 @@ pub(crate) fn convert_marker_board_params(
 
 // ─── PuzzleBoard params ─────────────────────────────────────────────────────
 
+/// The image was checked before, so this is a config error or an image too
+/// large to search.
+pub(crate) fn map_corner_error(err: calib_targets::core::ChessError) -> FfiError {
+    FfiError::config_error(format!("corner detection failed: {err}"))
+}
+
 pub(crate) fn map_charuco_create_error(err: calib_targets::charuco::CharucoBoardError) -> FfiError {
     FfiError::config_error(format!("failed to construct ChArUco detector: {err}"))
 }
@@ -868,9 +722,6 @@ pub(crate) fn labeled_corner_to_ffi(corner: &LabeledCorner) -> ct_labeled_corner
         None => (CT_FALSE, ct_point2f_t::default()),
     };
 
-    let (has_position_covariance, position_covariance) =
-        position_covariance_to_ffi(corner.position_covariance);
-
     ct_labeled_corner_t {
         position: point_to_ffi_xy(corner.position.x, corner.position.y),
         has_grid,
@@ -879,39 +730,22 @@ pub(crate) fn labeled_corner_to_ffi(corner: &LabeledCorner) -> ct_labeled_corner
         has_target_position,
         target_position,
         score: corner.score,
-        has_position_covariance,
-        position_covariance,
     }
 }
 
 pub(crate) fn chessboard_corner_to_ffi(corner: &ChessboardCorner) -> ct_chessboard_corner_t {
-    let (has_position_covariance, position_covariance) =
-        position_covariance_to_ffi(corner.position_covariance);
     ct_chessboard_corner_t {
         position: point_to_ffi_xy(corner.position.x, corner.position.y),
         grid: grid_coords_to_ffi(corner.grid),
         input_index: corner.input_index,
         score: corner.score,
-        has_position_covariance,
-        position_covariance,
     }
 }
 
-/// Map an optional position covariance onto the `has_*` flag + value pair
-/// the corner structs carry (zeroed when absent).
-fn position_covariance_to_ffi(
-    value: Option<PositionCovariance>,
-) -> (u32, ct_position_covariance_t) {
-    match value {
-        Some(c) => (
-            CT_TRUE,
-            ct_position_covariance_t {
-                xx: c.xx,
-                xy: c.xy,
-                yy: c.yy,
-            },
-        ),
-        None => (CT_FALSE, ct_position_covariance_t::default()),
+pub(crate) fn detection_quality_to_ffi(q: &DetectionQuality) -> ct_detection_quality_t {
+    ct_detection_quality_t {
+        local_residual_count: q.local_residual_count,
+        local_residual_rms_px: option_f32_to_ffi(q.local_residual_rms_px),
     }
 }
 
@@ -920,19 +754,6 @@ fn position_covariance_to_ffi(
 /// `Some(v)` becomes `ct_optional_f32_t::some(v)`; `None` becomes
 /// `ct_optional_f32_t::none()`. Used to carry
 /// `ChessboardDetection::cell_size` across the C ABI.
-pub(crate) fn detection_quality_to_ffi(q: &DetectionQuality) -> ct_detection_quality_t {
-    ct_detection_quality_t {
-        noise_sigma: option_f32_to_ffi(q.noise_sigma),
-        covariance_coverage: q.covariance_coverage,
-        median_sigma_px: option_f32_to_ffi(q.median_sigma_px),
-        p95_sigma_px: option_f32_to_ffi(q.p95_sigma_px),
-        local_residual_count: q.local_residual_count,
-        local_residual_rms_px: option_f32_to_ffi(q.local_residual_rms_px),
-        variance_factor_count: q.variance_factor_count,
-        variance_factor: option_f32_to_ffi(q.variance_factor),
-    }
-}
-
 pub(crate) fn option_f32_to_ffi(value: Option<f32>) -> ct_optional_f32_t {
     match value {
         Some(v) => ct_optional_f32_t::some(v),

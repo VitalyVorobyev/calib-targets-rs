@@ -77,7 +77,7 @@ p50/p95/mean/max and git/rustc/CPU metadata — no feature flag needed:
 ```bash
 cargo run --release -p calib-targets-bench --bin topo_stage_timing -- \
     --image-dir testdata/02-topo-grid \
-    --orientation-method ring-fit \
+    --orientation ring-fit \
     --repeats 100 --warmup 10 \
     --out bench_results/topo-stage.ring_fit.json
 ```

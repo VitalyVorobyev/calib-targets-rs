@@ -17,30 +17,21 @@ crate-type = ["cdylib", "rlib"]
 # config `chess` front-end + memoized corner-pass dedup). The `_best` WASM
 # entry points delegate to it so the browser gets the same sweep semantics as
 # the native / Python surfaces. Workspace `default-features = false` keeps
-# `cli`/`clap` and `image` out of the WASM build.
-calib-targets = { workspace = true }
+# `cli`/`clap` and `image` out of the WASM build. `diagnostics` gives the
+# `diagnose_*` entry points.
+calib-targets = { workspace = true, features = ["diagnostics"] }
 calib-targets-core = { workspace = true }
-# The WASM bindings expose the `diagnose_*` entry points, so they enable
-# each detector's `diagnostics` feature unconditionally (the bindings have
-# no Cargo feature of their own).
-calib-targets-chessboard = { workspace = true, features = ["diagnostics"] }
-calib-targets-charuco = { workspace = true, features = ["diagnostics"] }
+calib-targets-chessboard = { workspace = true }
+calib-targets-charuco = { workspace = true }
 calib-targets-aruco = { workspace = true }
-calib-targets-marker = { workspace = true, features = ["diagnostics"] }
+calib-targets-marker = { workspace = true }
 calib-targets-print = { workspace = true }
-calib-targets-puzzleboard = { workspace = true, features = ["diagnostics"] }
+calib-targets-puzzleboard = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde-wasm-bindgen.workspace = true
 wasm-bindgen.workspace = true
 js-sys.workspace = true
-
-# Enable the `js` feature on the transitive `getrandom 0.2` dependency so
-# `wasm32-unknown-unknown` builds compile (chess-corners-ml -> tract-onnx ->
-# rand -> rand_core -> getrandom). Cargo unifies features, so this is enough
-# to flip the upstream crate without modifying it.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.2", features = ["js"] }
 
 [lints]
 workspace = true

@@ -1,6 +1,7 @@
 //! Typed failure modes of the marker-board detector.
 
 use calib_targets_chessboard::ChessboardParamsError;
+use calib_targets_core::{ChessConfigError, ChessError};
 
 /// Invalid configuration supplied to [`crate::MarkerBoardDetector::new`].
 #[non_exhaustive]
@@ -9,6 +10,10 @@ pub enum MarkerBoardParamsError {
     /// The embedded chessboard detector parameters were invalid.
     #[error(transparent)]
     Chessboard(#[from] ChessboardParamsError),
+    /// The corner detector configuration
+    /// ([`MarkerBoardParams::chess`](crate::MarkerBoardParams::chess)) is invalid.
+    #[error("invalid corner detector configuration: {0}")]
+    ChessConfig(#[from] ChessConfigError),
     /// Board dimensions must have at least 2×2 inner corners.
     #[error("invalid marker board dimensions {rows}×{cols}: both must be >= 2")]
     InvalidBoardDimensions {
@@ -53,6 +58,11 @@ pub enum MarkerBoardParamsError {
 #[non_exhaustive]
 #[derive(Debug, thiserror::Error)]
 pub enum MarkerBoardDetectError {
+    /// The corner pass could not run: the image buffer does not match its
+    /// dimensions, or the search needs more memory than the platform can
+    /// address.
+    #[error("corner detection failed: {0}")]
+    Corners(#[from] ChessError),
     /// No chessboard grid could be recovered from the input corners.
     #[error("chessboard not detected")]
     ChessboardNotDetected,
@@ -82,9 +92,10 @@ pub enum MarkerBoardDetectError {
 
 impl MarkerBoardDetectError {
     /// Whether this is a miss — no marker board in the image can be placed in
-    /// its frame — rather than a misuse. Every variant today is a miss.
+    /// its frame — rather than a misuse.
     pub fn is_not_found(&self) -> bool {
         match self {
+            Self::Corners(_) => false,
             Self::ChessboardNotDetected
             | Self::AlignmentFailed { .. }
             | Self::AlignmentAmbiguous { .. } => true,

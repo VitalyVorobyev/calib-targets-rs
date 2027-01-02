@@ -24,24 +24,12 @@ Each detected corner carries:
   `fit_std_error`, the standard error of the axis fit in radians — a
   fit-quality score, not a calibrated 1σ bound on the angle.
 - **A quality scalar** — `strength`, the ChESS response magnitude.
-- **A position covariance** — `position_covariance:
-  Option<PositionCovariance>`, `{ xx, xy, yy }` in px²: how far the
-  sub-pixel position is likely to be from the true corner. The detectors do
-  not read it; they carry it onto every labelled corner they return. It is
-  `None` under `uncertainty: Off` (the default), with an `upscale`
-  stage and no image refiner, and when the frame's noise estimate declines (JPEG input — supply the noise
-  level with `NoiseLevel::Known`). See
-  [chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html).
-
 Together these are exactly what the prefilter reads. A corner's axes are
 admitted into grid construction when `strength ≥ min_corner_strength`
 **and** neither axis is more uncertain than the axis-alignment tolerance
 the grid builder will test it against
 (`max(σ₀, σ₁) ≤ topological.axis_align_tol_rad`) — see
-[the chessboard pipeline](pipeline_chessboard.md). Before 0.11.0 the
-second half of that rule was a fit-residual ratio
-(`fit_rms ≤ max_fit_rms_ratio · contrast`); `contrast` and `fit_rms` no
-longer exist upstream, and the σ-based rule is the direct replacement.
+[the chessboard pipeline](pipeline_chessboard.md).
 
 In the workspace's shared types this corner is
 `calib_targets_core::AxisEstimate` carried on a detector-specific input
@@ -80,6 +68,92 @@ selectable through the facade / Studio / bench:
   board. The chessboard pipeline detects and repairs this globally in its
   [axis-clustering stage](algo_axis_clustering.md) (the *slot-coherence
   repair*), so a `DiskFit` swap never breaks the parity invariant.
+
+## Choosing the corner config
+
+`default_chess_config()` is the `DetectorConfig` of `chess-corners` that every
+detector here uses unless told otherwise. It has four fields:
+
+| Field | Default here | Change it when |
+|---|---|---|
+| `threshold` | `15` | Lower it for faint corners, raise it to get fewer false ones. |
+| `scale` | `Full` | `Half` is faster on large images; `Double`, `Triple` and `Quadruple` find the corners of squares too small for the detector. |
+| `refiner` | `SaddlePoint`, radius 2, keeps rejected corners at the center of mass | `None` for strongly blurred ChArUco boards; a larger radius for large squares. |
+| `orientation` | `RingFit` | `DiskFit` for more accurate axes. The board detectors need the axes: `None` finds no board. |
+
+Whatever the scale, positions are pixels of the input image. A refiner of your
+own drops the corners it rejects, which leaves holes in the grid; to keep them
+like the default does, build it with
+`SaddlePoint::new(radius).with_on_reject(OnReject::KeepCenterOfMass)`. The
+[chess-corners book](https://vitalyvorobyev.github.io/chess-corners-rs/book/using-the-detector.html)
+explains each field.
+
+## How accurate the corners are
+
+The bench harness renders each family's printed board with exactly known corner
+positions — 16 × 16 supersampling per pixel, Gaussian lens blur, sensor noise,
+8-bit quantisation — over a grid of 80 conditions per family: 8 and 16 px cells
+(ChArUco: 24 and 32 px, the smallest its markers decode at), in-plane rotation
+0/8/30/45°, perspective tilt 0/30°, blur σ 0.5/1.5 px, noise σ 1/4 gray levels on
+a 190-level step, and a radial-distortion level. Medians over the conditions;
+**RMSE** is over corners found within 1 px with the right label.
+
+| Family | Refiner | Detected | Recall | RMSE (px) median / worst |
+|---|---|---|---|---|
+| Chessboard | SaddlePoint (default) | 80 / 80 | 1.00 | 0.020 / 0.051 |
+| Chessboard | none | 80 / 80 | 1.00 | 0.079 / 0.207 |
+| ChArUco | SaddlePoint (default) | 78 / 80 | 0.89 | 0.028 / 0.749 |
+| ChArUco | none | 78 / 80 | 0.88 | 0.138 / 0.749 |
+| PuzzleBoard | SaddlePoint (default) | 61 / 80 | 0.76 | 0.057 / 0.386 |
+| PuzzleBoard | none | 56 / 80 | 0.70 | 0.279 / 0.507 |
+| Marker board | SaddlePoint (default) | 48 / 80 | 0.60 | 0.018 / 0.049 |
+| Marker board | none | 48 / 80 | 0.60 | 0.075 / 0.209 |
+
+**SaddlePoint** fits a quadratic surface to the 5 × 5 pixels around each corner,
+and a corner the fit rejects keeps its center-of-mass position. Without a refiner
+every corner stays at the center of mass of the detector's response.
+
+- **On these renders SaddlePoint's median error is four to five times lower** on
+  every family. Its worst case is not always lower: on ChArUco and PuzzleBoard
+  the corners the fit rejects keep the center of mass's error.
+- **The center of mass is biased by PuzzleBoard edge dots** next to each corner
+  (≈ 0.3 px) and, on sharp boards rotated a few degrees, by the rotation itself
+  (up to 0.2 px).
+- **Recall** is lower where the board's identification needs resolution the
+  image does not have: 8 px cells for marker boards and PuzzleBoards, strong blur
+  at 24 px for ChArUco. The refiner changes which corners are found as well as
+  where: with its center-of-mass fallback SaddlePoint finds the same ChArUco
+  boards and more PuzzleBoards.
+- **Marker boards decline when their circles are not resolved.** At 8 px
+  cells the three disks are 4 px across, and no 8 px condition identifies the
+  board: a disk must move its square's reading at least half the
+  black-to-white range away from what a disk-free square of the same colour
+  reads in the same image (under blur an empty square reads like a disk of its
+  own colour). Every 16 px condition identifies it, under both refiners.
+
+Every condition of every family has zero wrong labels. Reproduce with
+`cargo run -p calib-targets-bench --release --bin bench -- accuracy` (full grid,
+several minutes) or `-- accuracy --quick`.
+
+Synthetic renders are ideal: perfect squares, Gaussian blur, white noise. They
+favour a model-based localizer, so the default was checked on real calibration
+images as well. The comparison is paired, on the same labelled corners of the
+same images, with only the localizer changed, and the judge is the **held-out
+reprojection error**, at corners the calibration never saw. It was measured over
+several real chessboard, ChArUco and PuzzleBoard sets.
+
+- **Sharp images: the saddle-point refiner is clearly better**, for chessboards,
+  ChArUco boards and PuzzleBoards alike. That is why it is the default.
+- **Blurred images: the gain shrinks.** It is small on blurred PuzzleBoards, and
+  on strongly blurred ChArUco boards, whose markers sit close to the corners
+  relative to the blur, the center of mass is slightly better.
+  A larger fit window helps some sets and hurts others, and no rule tried
+  (blur-scaled or chosen per image) was better everywhere.
+- **To use the center of mass**, drop the refiner:
+  `default_chess_config().without_refiner()` in Rust,
+  `ChessConfig(refiner=None)` in Python, `refiner: null` in JSON and JavaScript,
+  `CT_IMAGE_REFINER_NONE` in C. Check the held-out error of your own calibration
+  before keeping it.
 
 ## Why the workspace stops at "corners in"
 

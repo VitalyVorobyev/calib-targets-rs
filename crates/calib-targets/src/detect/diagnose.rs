@@ -42,8 +42,9 @@ pub fn diagnose_charuco(
 /// [`detect_charuco_with_corners`](super::detect_charuco_with_corners) + per-component diagnostics.
 ///
 /// `corners` is taken as given; of [`params.chess`](charuco::CharucoParams::chess)
-/// only the uncertainty settings are read (see [`detect_charuco_with_corners`](super::detect_charuco_with_corners)). `None` diagnostics means detector construction failed, so
-/// the pipeline never ran — see [`diagnose_charuco`].
+/// only the refiner is used (see [`detect_charuco_with_corners`](super::detect_charuco_with_corners)).
+/// `None` diagnostics means detector construction failed, so the pipeline never ran — see
+/// [`diagnose_charuco`].
 #[cfg(feature = "diagnostics")]
 pub fn diagnose_charuco_with_corners(
     img: &core::GrayImageView<'_>,
@@ -88,7 +89,7 @@ pub fn diagnose_puzzleboard(
 
 /// [`detect_puzzleboard_with_corners`](super::detect_puzzleboard_with_corners) + per-call decode diagnostics.
 ///
-/// [`params.chess`](puzzleboard::PuzzleBoardParams::chess) is not read:
+/// [`params.chess`](puzzleboard::PuzzleBoardParams::chess) is only validated:
 /// `corners` is taken as given. `None` diagnostics means detector construction
 /// failed, so the pipeline never ran — see [`diagnose_puzzleboard`].
 #[cfg(feature = "diagnostics")]
@@ -136,7 +137,7 @@ pub fn diagnose_marker_board(
 
 /// [`detect_marker_board_with_corners`](super::detect_marker_board_with_corners) + per-call circle diagnostics.
 ///
-/// [`params.chess`](marker::MarkerBoardParams::chess) is not read: `corners`
+/// [`params.chess`](marker::MarkerBoardParams::chess) is only validated: `corners`
 /// is taken as given. `None` diagnostics means detector construction failed,
 /// so the pipeline never ran — see [`diagnose_marker_board`].
 #[cfg(feature = "diagnostics")]
@@ -183,7 +184,7 @@ pub fn diagnose_puzzlepole(
 
 /// [`detect_puzzlepole_with_corners`](super::detect_puzzlepole_with_corners) + per-call decode diagnostics.
 ///
-/// [`params.chess`](puzzleboard::PuzzlePoleParams::chess) is not read:
+/// [`params.chess`](puzzleboard::PuzzlePoleParams::chess) is only validated:
 /// `corners` is taken as given. `None` diagnostics means detector construction
 /// failed, so the pipeline never ran — see [`diagnose_puzzlepole`].
 #[cfg(feature = "diagnostics")]

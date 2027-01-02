@@ -39,17 +39,6 @@ def _assert_roundtrip(result: Any) -> None:
     assert restored.to_dict() == serialized
 
 
-def _propagated() -> ct.ChessConfig:
-    """The default corner config with the position covariance switched on."""
-    return ct.ChessConfig(uncertainty=ct.Uncertainty.propagated())
-
-
-def _propagated_payload() -> dict[str, Any]:
-    from calib_targets._convert_in import chess_config_to_payload
-
-    return chess_config_to_payload(_propagated())
-
-
 def _charuco_params_small2() -> ct.CharucoParams:
     return ct.CharucoParams(
         board=ct.CharucoBoardSpec(
@@ -549,16 +538,10 @@ def _topological_corners(image: np.ndarray, chess_cfg: Any = None) -> list[dict[
 def test_detect_charuco_with_corners_matches_detect_charuco() -> None:
     image = _load_gray("small2.png")
     params = _charuco_params_small2()
-    params.chess = _propagated()
     corners = _topological_corners(image, params.chess)
 
     direct = ct.detect_charuco(image, params=params)
     via_corners = ct.detect_charuco_with_corners(image, corners, params=params)
-    # Identical but for the frame's noise level, which only the detector that
-    # ran the corner pass knows.
-    assert direct.quality.noise_sigma is not None
-    assert via_corners.quality.noise_sigma is None
-    via_corners.quality.noise_sigma = direct.quality.noise_sigma
     assert via_corners.to_dict() == direct.to_dict()
 
 
@@ -573,192 +556,40 @@ def test_diagnose_puzzleboard_with_corners_matches_diagnose_puzzleboard() -> Non
 
 
 # ---------------------------------------------------------------------------
-# per-corner position covariance
-# ---------------------------------------------------------------------------
-
-
-def test_default_config_reports_no_position_covariance() -> None:
-    # The covariance is opt-in (`Uncertainty.propagated()`); the default
-    # reports none and no noise level, while the local residual is measured.
-    result = ct.detect_chessboard(_load_gray("mid.png"))
-    assert result is not None and result.corners
-    assert all(c.position_covariance is None for c in result.corners)
-    assert result.quality.noise_sigma is None
-    assert result.quality.covariance_coverage == 0.0
-    assert result.quality.local_residual_rms_px is not None
-
-
-def test_chessboard_corners_carry_position_covariance() -> None:
-    image = _load_gray("mid.png")
-    raw = _core.detect_chessboard(image, chess_cfg=_propagated_payload(), params=None)
-    assert raw is not None
-    raw_corners = raw["corners"]
-    assert raw_corners, "mid.png must detect"
-    # The key is always present (serde emits `null` when absent) and is a
-    # plain `{xx, xy, yy}` object when set.
-    with_cov = [c for c in raw_corners if c["position_covariance"] is not None]
-    assert len(with_cov) * 10 >= len(raw_corners) * 9
-    assert set(with_cov[0]["position_covariance"].keys()) == {"xx", "xy", "yy"}
-
-    result = ct.ChessboardDetectionResult.from_dict(raw)
-    # Byte-identical dict parity with the Rust payload, corner by corner.
-    assert result.to_dict()["corners"] == raw_corners
-    for corner in result.corners:
-        cov = corner.position_covariance
-        if cov is None:
-            continue
-        assert isinstance(cov, ct.PositionCovariance)
-        assert 0.0 < cov.sigma_max_px() < 0.5
-        (xx, xy), (yx, yy) = cov.as_matrix()
-        assert xy == yx and xx > 0 and yy > 0
-    _assert_roundtrip(result)
-
-
-def test_raw_trace_corners_carry_position_covariance() -> None:
-    image = _load_gray("mid.png")
-    traced = _core.trace_chessboard_topological(image, chess_cfg=_propagated_payload())
-    corners = traced["corners"]
-    assert corners
-    assert all("position_covariance" in c for c in corners)
-    assert any(c["position_covariance"] is not None for c in corners)
-
-
-def test_corner_dicts_without_covariance_still_parse() -> None:
-    # Payloads written before the field existed omit the key.
-    old = {
-        "position": [1.0, 2.0],
-        "grid": {"u": 0, "v": 1},
-        "id": None,
-        "target_position": None,
-        "score": 0.5,
-    }
-    corner = ct.LabeledCorner.from_dict(old)
-    assert corner.position_covariance is None
-    assert corner.to_dict()["position_covariance"] is None
-    chess = ct.ChessboardCorner.from_dict(
-        {"position": [1.0, 2.0], "grid": {"u": 0, "v": 0}, "input_index": 3, "score": 0.5}
-    )
-    assert chess.position_covariance is None
-    # A cloud from the trace (with covariance) and a hand-built one (without)
-    # are both accepted by the `*_with_corners` entry points.
-    image = _load_gray("puzzleboard_small.png")
-    params = _puzzleboard_params()
-    traced = _core.trace_chessboard_topological(image, chess_cfg=_propagated_payload())
-    full = ct.detect_puzzleboard_with_corners(image, traced["corners"], params=params)
-    stripped = [
-        {k: v for k, v in c.items() if k != "position_covariance"} for c in traced["corners"]
-    ]
-    bare = ct.detect_puzzleboard_with_corners(image, stripped, params=params)
-    assert len(full.corners) == len(bare.corners)
-    assert [c.position for c in full.corners] == [c.position for c in bare.corners]
-    assert all(c.position_covariance is None for c in bare.corners)
-
-
-def test_charuco_corners_carry_position_covariance() -> None:
-    image = _load_gray("small2.png")
-    params = _charuco_params_small2()
-    params.chess = _propagated()
-    result = ct.detect_charuco(image, params=params)
-    covs = [c.position_covariance for c in result.corners]
-    assert sum(c is not None for c in covs) * 10 >= len(covs) * 9
-    # The generic carrier keeps it.
-    labeled = result.detection.corners
-    assert [c.position_covariance for c in labeled] == covs
-    _assert_roundtrip(result)
-
-
-# ---------------------------------------------------------------------------
 # per-detection quality
 # ---------------------------------------------------------------------------
 
 
-_QUALITY_KEYS = {
-    "noise_sigma",
-    "covariance_coverage",
-    "median_sigma_px",
-    "p95_sigma_px",
-    "local_residual_count",
-    "local_residual_rms_px",
-    "variance_factor_count",
-    "variance_factor",
-}
-
-
-def _assert_quality_measured(quality: ct.DetectionQuality, corners: int) -> None:
-    # On a lossless camera image a propagated config estimates the noise and
-    # measures a covariance on (nearly) every corner.
-    assert isinstance(quality, ct.DetectionQuality)
-    assert quality.noise_sigma is not None and quality.noise_sigma >= 0.0
-    assert 0.9 <= quality.covariance_coverage <= 1.0
-    assert quality.median_sigma_px is not None and quality.p95_sigma_px is not None
-    assert 0.0 < quality.median_sigma_px <= quality.p95_sigma_px
-    assert 0 < quality.local_residual_count <= corners
-    assert quality.local_residual_rms_px is not None and quality.local_residual_rms_px > 0.0
-    assert 0 < quality.variance_factor_count <= quality.local_residual_count
-    assert quality.variance_factor is not None and quality.variance_factor > 0.0
-
-
-def test_chessboard_quality_matches_the_rust_payload() -> None:
-    image = _load_gray("mid.png")
-    raw = _core.detect_chessboard(image, chess_cfg=_propagated_payload(), params=None)
+def test_quality_matches_the_rust_payload() -> None:
+    raw = _core.detect_chessboard(_load_gray("mid.png"))
     assert raw is not None
-    assert set(raw["quality"].keys()) == _QUALITY_KEYS
+    assert set(raw["quality"]) == {"local_residual_count", "local_residual_rms_px"}
     result = ct.ChessboardDetectionResult.from_dict(raw)
-    # Byte-identical dict parity with the Rust payload.
-    assert result.to_dict()["quality"] == raw["quality"]
-    _assert_quality_measured(result.quality, len(result.corners))
+    assert result.to_dict() == raw
     _assert_roundtrip(result)
 
 
-def test_every_detection_result_carries_quality() -> None:
-    charuco_params = _charuco_params_small2()
-    charuco_params.chess = _propagated()
-    charuco = ct.detect_charuco(_load_gray("small2.png"), params=charuco_params)
-    _assert_quality_measured(charuco.quality, len(charuco.corners))
-    # `puzzleboard_small.png` is a noise-free render: the noise estimate
-    # declines, so no corner carries a covariance — but the local residual is
-    # still measured.
-    puzzle_params = _puzzleboard_params()
-    puzzle_params.chess = _propagated()
-    puzzle = ct.detect_puzzleboard(_load_gray("puzzleboard_small.png"), params=puzzle_params)
-    assert puzzle.quality.noise_sigma is None
-    assert puzzle.quality.covariance_coverage == 0.0
-    assert puzzle.quality.median_sigma_px is None
-    assert puzzle.quality.variance_factor is None
-    assert 0 < puzzle.quality.local_residual_count <= len(puzzle.corners)
-    assert puzzle.quality.local_residual_rms_px is not None
-    pole_params = ct.PuzzlePoleParams.for_pole(_puzzlepole_spec())
-    pole_params.chess = _propagated()
-    pole = ct.detect_puzzlepole(_load_gray("puzzlepole_view.png"), params=pole_params)
-    # Covariance statistics only on a (non-planar) pole.
-    assert pole.quality.local_residual_count == 0
-    assert pole.quality.local_residual_rms_px is None
-    assert pole.quality.variance_factor is None
-    marker_params = _marker_board_params()
-    marker_params.chess = _propagated()
-    marker = ct.detect_marker_board(_load_gray("markerboard_crop.png"), params=marker_params)
-    assert marker is not None
-    _assert_quality_measured(marker.quality, len(marker.corners))
-    for result in (charuco, puzzle, pole, marker):
+def test_every_planar_detection_result_carries_quality() -> None:
+    for result in (
+        ct.detect_chessboard(_load_gray("mid.png")),
+        ct.detect_charuco(_load_gray("small2.png"), params=_charuco_params_small2()),
+        ct.detect_puzzleboard(
+            _load_gray("puzzleboard_small.png"), params=_puzzleboard_params()
+        ),
+        ct.detect_marker_board(
+            _load_gray("markerboard_crop.png"), params=_marker_board_params()
+        ),
+    ):
+        assert result is not None
+        quality = result.quality
+        assert 0 < quality.local_residual_count <= len(result.corners)
+        assert quality.local_residual_rms_px is not None
+        assert quality.local_residual_rms_px > 0.0
         _assert_roundtrip(result)
 
 
-def test_with_corners_quality_has_no_noise_level() -> None:
-    # The detector did not run the corner pass, so it cannot know the noise
-    # the covariances were computed with; the rest is still measured.
-    image = _load_gray("small2.png")
-    params = _charuco_params_small2()
-    params.chess = _propagated()
-    result = ct.detect_charuco_with_corners(
-        image, _topological_corners(image, params.chess), params=params
-    )
-    assert result.quality.noise_sigma is None
-    assert result.quality.covariance_coverage > 0.9
-
-
 def test_quality_dicts_parse_without_the_key() -> None:
-    # Payloads written before the field existed omit it; an empty dict is the
-    # "nothing measured" value, as on the Rust side.
+    # An empty dict is the "nothing measured" value, as on the Rust side.
     restored = ct.ChessboardDetectionResult.from_dict(
         {"corners": [], "cell_size": None}
     )
@@ -766,8 +597,6 @@ def test_quality_dicts_parse_without_the_key() -> None:
     assert ct.DetectionQuality.from_dict({}) == ct.DetectionQuality()
     with pytest.raises(ValueError):
         ct.DetectionQuality.from_dict({"bogus": 1})
-    q = ct.DetectionQuality(noise_sigma=1.5, covariance_coverage=1.0, variance_factor=1.2)
-    assert ct.DetectionQuality.from_dict(q.to_dict()) == q
 
 
 # ---------------------------------------------------------------------------
@@ -794,3 +623,38 @@ def test_a_misuse_raises_value_error() -> None:
     params.board.border_bits = 0  # a marker needs a black ring; the spec is rejected
     with pytest.raises(ValueError):
         ct.detect_charuco(blank, params=params)
+
+
+@pytest.mark.parametrize(
+    ("chess", "cause"),
+    [
+        (ct.ChessConfig(threshold=-1.0), "threshold"),
+        # Corners alone do not need axes, a board does.
+        (ct.ChessConfig(orientation=None), "orientation"),
+    ],
+)
+def test_an_invalid_corner_config_raises_value_error(
+    chess: ct.ChessConfig, cause: str
+) -> None:
+    blank = np.full((240, 320), 128, dtype=np.uint8)
+    charuco = _charuco_params_small2()
+    marker = _marker_board_params()
+    puzzleboard = _puzzleboard_params()
+    pole = ct.PuzzlePoleParams.for_pole(_puzzlepole_spec())
+    for params in (charuco, marker, puzzleboard, pole):
+        params.chess = chess
+    for detect in (
+        lambda: ct.detect_chessboard(blank, chess_cfg=chess),
+        lambda: ct.detect_chessboard_all(blank, chess_cfg=chess),
+        lambda: ct.trace_chessboard_topological(blank, chess_cfg=chess),
+        lambda: ct.detect_charuco(blank, params=charuco),
+        lambda: ct.diagnose_charuco(blank, params=charuco),
+        lambda: ct.detect_marker_board(blank, params=marker),
+        lambda: ct.diagnose_marker_board(blank, params=marker),
+        lambda: ct.detect_puzzleboard(blank, params=puzzleboard),
+        lambda: ct.diagnose_puzzleboard(blank, params=puzzleboard),
+        lambda: ct.detect_puzzlepole(blank, params=pole),
+        lambda: ct.diagnose_puzzlepole(blank, params=pole),
+    ):
+        with pytest.raises(ValueError, match=cause):
+            detect()

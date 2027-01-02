@@ -28,7 +28,7 @@ cd studio && bun run dev       # UI on the Vite port
   stitched `#k` snaps, upscale) with availability badges and thumbnails.
 - **Image workspace** — the image stage (zoom/pan, pixel-crisp magnification, a
   layers menu, hover readout with `(i, j)` / id / score, press a corner to
-  inspect it, σ max when the server reports covariance), engine and
+  inspect it), engine and
   algorithm switches with live re-detect, baseline diff highlights.
 - **Config editor** — `ChessboardParams` as a form over its JSON Schema, with the
   advanced-tuning catalogue's sections and tooltips, seeded from server defaults; named configs saved to the

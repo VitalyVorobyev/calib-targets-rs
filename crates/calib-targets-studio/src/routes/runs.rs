@@ -5,11 +5,12 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
+use calib_targets::detect::{default_chess_config, OrientationMethod};
 use calib_targets_bench::dataset::ImageKind;
 use calib_targets_bench::Engine;
 use serde::Deserialize;
 
-use super::detect::{effective_params, EngineReq, OrientationMethodReq};
+use super::detect::{effective_params, EngineReq};
 use super::AppState;
 use crate::error::ApiError;
 use crate::jobs::{launch, select_entries, RunRecord, RunSpec};
@@ -63,7 +64,7 @@ pub struct RunRequest {
     pub engine: EngineReq,
     /// ChESS axis-fit method (default: ring_fit).
     #[serde(default)]
-    pub orientation_method: OrientationMethodReq,
+    pub orientation: OrientationMethod,
 }
 
 /// `POST /api/runs` — launch a run (202) or refuse when one is active (409).
@@ -85,14 +86,14 @@ pub async fn create(
             "no available images match the dataset filter".into(),
         ));
     }
-    let chess_cfg = super::studio_chess_config(req.orientation_method.into());
+    let chess_cfg = default_chess_config().with_orientation(req.orientation);
     let config_id = format!(
         "{}.{:?}",
         match engine {
             Engine::Pipeline => "pipeline",
             Engine::Grid => "grid",
         },
-        req.orientation_method,
+        req.orientation,
     )
     .to_lowercase();
 

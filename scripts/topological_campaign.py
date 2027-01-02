@@ -113,15 +113,15 @@ def load_config(path: Path) -> dict[str, Any]:
     for variant in variants:
         reject_unknown(
             variant,
-            {"id", "primary", "orientation_method", "enable_geometry_only_recovery"},
+            {"id", "primary", "orientation", "enable_geometry_only_recovery"},
             "variant",
         )
         variant_id = variant.get("id")
         if not isinstance(variant_id, str) or not variant_id or variant_id in ids:
             raise ValueError("variant ids must be non-empty and unique")
         ids.add(variant_id)
-        if variant.get("orientation_method") not in {"ring_fit", "disk_fit"}:
-            raise ValueError(f"variant {variant_id}: orientation_method must be ring_fit or disk_fit")
+        if variant.get("orientation") not in {"ring_fit", "disk_fit"}:
+            raise ValueError(f"variant {variant_id}: orientation must be ring_fit or disk_fit")
         if not isinstance(variant.get("enable_geometry_only_recovery"), bool):
             raise ValueError(f"variant {variant_id}: enable_geometry_only_recovery must be boolean")
         primary += bool(variant.get("primary", False))
@@ -141,7 +141,7 @@ def nested(config: dict[str, Any], path: tuple[str, ...], default: Any) -> Any:
 
 def effective_options(config: dict[str, Any], variant: dict[str, Any]) -> dict[str, Any]:
     values = {name: nested(config, path, default) for name, path, default in OPTION_SPECS}
-    values["orientation_method"] = variant["orientation_method"]
+    values["orientation"] = variant["orientation"]
     values["enable_geometry_only_recovery"] = variant["enable_geometry_only_recovery"]
     return values
 

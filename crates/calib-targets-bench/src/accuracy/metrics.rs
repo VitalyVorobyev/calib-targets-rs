@@ -38,14 +38,6 @@ pub struct Score {
     pub bias_px: Option<[f64; 2]>,
     /// Largest error among the matched corners, px.
     pub max_error_px: Option<f64>,
-    /// Matched corners carrying a covariance.
-    pub with_covariance: usize,
-    /// Variance factor against the truth, `Σ eᵀ Σ⁻¹ e / 2N` (the definition of
-    /// the chess-corners book).
-    pub sigma0_sq_truth: Option<f64>,
-    /// The same, robust: `median(eᵀ Σ⁻¹ e / 2) / ln 2` — the estimator
-    /// [`DetectionQuality::variance_factor`] uses, so the two compare directly.
-    pub sigma0_sq_truth_robust: Option<f64>,
     /// The detection's own quality summary.
     pub quality: DetectionQuality,
 }
@@ -160,7 +152,7 @@ pub fn score(run: &FamilyRun, gt: &[GtCorner], camera: &Camera) -> Score {
     let truth = TruthMap::new(gt, camera);
     let map = consensus_map(&run.delivered, &truth);
     let mut wrong = 0usize;
-    let mut errors: Vec<(Vector2<f64>, Option<f64>)> = Vec::new();
+    let mut errors: Vec<Vector2<f64>> = Vec::new();
     for d in &run.delivered {
         let p = Point2::new(f64::from(d.position.x), f64::from(d.position.y));
         // Grid label against the consensus labelling.
@@ -180,10 +172,7 @@ pub fn score(run: &FamilyRun, gt: &[GtCorner], camera: &Camera) -> Score {
         let (q, _) = named.expect("grid_ok implies a named corner");
         let e = p - q;
         if e.norm() <= MATCH_RADIUS_PX {
-            let z = d
-                .covariance
-                .and_then(|c| c.mahalanobis_sq(e.x as f32, e.y as f32));
-            errors.push((e, z.map(|z| 0.5 * f64::from(z))));
+            errors.push(e);
         }
     }
 
@@ -192,23 +181,11 @@ pub fn score(run: &FamilyRun, gt: &[GtCorner], camera: &Camera) -> Score {
     let (rmse_px, bias_px, max_error_px) = if matched == 0 {
         (None, None, None)
     } else {
-        let sq: f64 = errors.iter().map(|(e, _)| e.norm_squared()).sum();
-        let mean: Vector2<f64> = errors.iter().map(|(e, _)| *e).sum::<Vector2<f64>>() / n;
-        let max = errors.iter().map(|(e, _)| e.norm()).fold(0.0, f64::max);
+        let sq: f64 = errors.iter().map(|e| e.norm_squared()).sum();
+        let mean: Vector2<f64> = errors.iter().sum::<Vector2<f64>>() / n;
+        let max = errors.iter().map(|e| e.norm()).fold(0.0, f64::max);
         (Some((sq / n).sqrt()), Some([mean.x, mean.y]), Some(max))
     };
-    let mut z: Vec<f64> = errors.iter().filter_map(|(_, z)| *z).collect();
-    z.sort_by(f64::total_cmp);
-    let sigma0_sq_truth = (!z.is_empty()).then(|| z.iter().sum::<f64>() / z.len() as f64);
-    let sigma0_sq_truth_robust = (!z.is_empty()).then(|| {
-        let m = z.len();
-        let median = if m % 2 == 1 {
-            z[m / 2]
-        } else {
-            0.5 * (z[m / 2 - 1] + z[m / 2])
-        };
-        median / std::f64::consts::LN_2
-    });
     Score {
         gt_corners: gt.len(),
         delivered: run.delivered.len(),
@@ -218,9 +195,6 @@ pub fn score(run: &FamilyRun, gt: &[GtCorner], camera: &Camera) -> Score {
         rmse_px,
         bias_px,
         max_error_px,
-        with_covariance: z.len(),
-        sigma0_sq_truth,
-        sigma0_sq_truth_robust,
         quality: run.quality,
     }
 }

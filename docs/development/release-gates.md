@@ -46,7 +46,7 @@ cargo test -p calib-targets-charuco --release --features diagnostics -- --ignore
 cargo test -p calib-targets-puzzleboard --release -- --ignored
 ```
 
-Only the default bench cell (`--engine pipeline --orientation-method ring-fit`)
+Only the default bench cell (`--engine pipeline --orientation ring-fit`)
 is compared against the committed baseline. Other cells (e.g. `--engine grid`)
 write coexisting reports under `bench_results/` and are informational.
 

@@ -87,7 +87,7 @@ fn bench_corners(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(label), &snap, |b, snap| {
             let view = gray_view(snap);
             b.iter(|| {
-                let corners = detect_corners(&view, &cfg);
+                let corners = detect_corners(&view, &cfg).unwrap();
                 criterion::black_box(corners)
             });
         });

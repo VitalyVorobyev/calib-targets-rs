@@ -104,89 +104,21 @@ GridAlignment = GridTransform
 
 
 @dataclass(slots=True)
-class PositionCovariance:
-    """Covariance of a corner's image position, in px² (image frame).
-
-    The symmetric matrix ``[[xx, xy], [xy, yy]]`` the ``chess-corners``
-    localizer reports for a refined corner: image noise propagated through
-    the localizer plus its systematic error. Corners carry ``None`` instead
-    when none was measured — uncertainty off, an upscale stage without an image
-    refiner, a refiner that reports none, or a noise estimate that declined (e.g. JPEG input; supply
-    ``ChessConfig.noise_sigma``). Serializes as ``{"xx", "xy", "yy"}``.
-    """
-
-    xx: float
-    xy: float
-    yy: float
-
-    def as_matrix(self) -> tuple[tuple[float, float], tuple[float, float]]:
-        """The full 2×2 matrix ``((xx, xy), (xy, yy))``."""
-        return ((self.xx, self.xy), (self.xy, self.yy))
-
-    def sigma_max_px(self) -> float:
-        """Standard deviation along the least certain direction, in px."""
-        mean = 0.5 * (self.xx + self.yy)
-        half_diff = 0.5 * (self.xx - self.yy)
-        lambda_max = mean + (half_diff * half_diff + self.xy * self.xy) ** 0.5
-        return float(max(lambda_max, 0.0) ** 0.5)
-
-    def to_dict(self) -> dict[str, Any]:
-        from ._convert_out import position_covariance_to_dict
-
-        return position_covariance_to_dict(self)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> PositionCovariance:
-        from ._convert_out import position_covariance_from_dict
-
-        return position_covariance_from_dict(data)
-
-
-@dataclass(slots=True)
 class DetectionQuality:
-    """How well a detection's corners are localized, measured on the corners
-    it delivered (``DetectionQuality`` in Rust).
+    """How well a detection's corners agree with their grid neighbours
+    (``DetectionQuality`` in Rust).
 
-    The covariance statistics read the corners' :class:`PositionCovariance`.
-    The local check predicts every corner that has at least six of its eight
-    grid neighbours from those neighbours alone (the intersection of the lines
-    through its opposite neighbours, the corner left out) and compares the
-    residual with the covariance the corner and the prediction carry. Errors a
-    whole view shares (lens model, target, defocus) move neighbours together
-    and cancel, so they are outside both the covariance and this check.
-
-    ``variance_factor`` (σ̂₀²) ≈ 1 means the covariances describe the local
-    scatter, < 1 that they are conservative, > 1 that they are overconfident
-    or something they do not model is at work; on real images expect values
-    above 1. It is a robust estimate (``median(z) / ln 2`` of the whitened
-    residuals ``z = rᵀ C⁻¹ r / 2``) and a frame-comparable number, not a
-    pass/fail test.
-
-    Every optional field is ``None`` when unavailable: ``noise_sigma`` when the
-    detector did not run the corner pass itself (``*_with_corners``) or the
-    noise estimate declined; the σ statistics when no corner carries a
-    covariance; the local statistics when no corner qualifies.
-
-    Every field but the two ``local_residual_*`` comes from the covariance and
-    is deprecated with :class:`Uncertainty`.
+    Every corner that has at least six of its eight grid neighbours is predicted
+    from those neighbours alone (the intersection of the lines through its
+    opposite neighbours); the residual is the distance between the two. Errors a
+    whole view shares (lens model, target, defocus) move neighbours together and
+    cancel. Use it to compare frames, not as a pass/fail test.
     """
 
-    #: Image noise (gray levels, 1σ) the covariances were computed with.
-    noise_sigma: float | None = None
-    #: Fraction of delivered corners carrying a covariance, in ``[0, 1]``.
-    covariance_coverage: float = 0.0
-    #: Median per-corner σ along the least certain direction, px.
-    median_sigma_px: float | None = None
-    #: 95th-percentile (nearest rank) per-corner σ, px.
-    p95_sigma_px: float | None = None
-    #: Corners with a complete enough neighbourhood for the local check.
+    #: Corners with a complete enough neighbourhood for the check.
     local_residual_count: int = 0
-    #: RMS leave-one-out residual length over those corners, px.
+    #: RMS residual length over those corners, px; ``None`` without any.
     local_residual_rms_px: float | None = None
-    #: Corners in ``variance_factor`` (every covariance it needs present).
-    variance_factor_count: int = 0
-    #: Robust variance factor σ̂₀² of the whitened leave-one-out residuals.
-    variance_factor: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import detection_quality_to_dict
@@ -207,9 +139,6 @@ class LabeledCorner:
     id: int | None
     target_position: Point2 | None
     score: float
-    #: Covariance of ``position`` in px², or ``None`` when none was measured
-    #: (see :class:`PositionCovariance`).
-    position_covariance: PositionCovariance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import labeled_corner_to_dict
@@ -248,18 +177,13 @@ class ChessboardCorner:
     grid label — a chessboard corner is always labelled, so this is
     non-optional. `input_index` maps the corner back to its index in the
     caller's raw `Corner` array (useful for ChArUco alignment and similar
-    post-processing). `score` is the corner score. `position_covariance` is
-    the covariance of `position` in px², carried from the raw corner
-    (`None` when it had none).
+    post-processing). `score` is the corner score.
     """
 
     position: Point2
     grid: Coord
     input_index: int
     score: float
-    #: Covariance of ``position`` in px², or ``None`` when none was measured
-    #: (see :class:`PositionCovariance`).
-    position_covariance: PositionCovariance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import chessboard_corner_to_dict
@@ -390,9 +314,6 @@ class CharucoCorner:
     id: int
     target_position: Point2
     score: float
-    #: Covariance of ``position`` in px², or ``None`` when none was measured
-    #: (see :class:`PositionCovariance`).
-    position_covariance: PositionCovariance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import charuco_corner_to_dict
@@ -425,7 +346,6 @@ class CharucoDetection:
                     c.id,
                     c.target_position,
                     c.score,
-                    position_covariance=c.position_covariance,
                 )
                 for c in self.corners
             ],
@@ -450,9 +370,6 @@ class MarkerBoardCorner:
     id: int | None
     target_position: Point2 | None
     score: float
-    #: Covariance of ``position`` in px², or ``None`` when none was measured
-    #: (see :class:`PositionCovariance`).
-    position_covariance: PositionCovariance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import marker_board_corner_to_dict
@@ -494,7 +411,6 @@ class MarkerBoardDetection:
                     c.id,
                     c.target_position,
                     c.score,
-                    position_covariance=c.position_covariance,
                 )
                 for c in self.corners
             ],
@@ -584,9 +500,6 @@ class PuzzleBoardCorner:
     id: int
     target_position: Point2
     score: float
-    #: Covariance of ``position`` in px², or ``None`` when none was measured
-    #: (see :class:`PositionCovariance`).
-    position_covariance: PositionCovariance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import puzzleboard_corner_to_dict
@@ -619,7 +532,6 @@ class PuzzleBoardDetection:
                     c.id,
                     c.target_position,
                     c.score,
-                    position_covariance=c.position_covariance,
                 )
                 for c in self.corners
             ],
@@ -657,9 +569,6 @@ class PuzzlePoleCorner:
     surface_position: Point2
     object_position: Point3
     score: float
-    #: Covariance of ``position`` in px², or ``None`` when none was measured
-    #: (see :class:`PositionCovariance`).
-    position_covariance: PositionCovariance | None = None
 
     def to_dict(self) -> dict[str, Any]:
         from ._convert_out import puzzlepole_corner_to_dict
@@ -681,10 +590,6 @@ class PuzzlePoleDetection:
     #: The pole that was found. Echoed back so a caller holding only the result
     #: can still convert a corner id to a position without carrying the params.
     spec: PuzzlePoleSpec
-    #: Localization quality of ``corners`` (see :class:`DetectionQuality`):
-    #: covariance statistics only — the local check presumes a planar target,
-    #: so its fields stay unset on a pole.
-    quality: DetectionQuality = field(default_factory=DetectionQuality)
 
     @property
     def detection(self) -> TargetDetection:
@@ -704,7 +609,6 @@ class PuzzlePoleDetection:
                     c.id,
                     c.surface_position,
                     c.score,
-                    position_covariance=c.position_covariance,
                 )
                 for c in self.corners
             ],

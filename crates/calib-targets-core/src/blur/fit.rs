@@ -21,7 +21,7 @@ use super::{
     PhotometricFitOptions,
 };
 use crate::sym2::Sym2x2;
-use crate::{AxisEstimate, GrayImageView, Homography, PositionCovariance};
+use crate::{AxisEstimate, GrayImageView, Homography};
 
 /// Window half-widths tried, in cells: start small, grow while the blur is
 /// confounded with the photometry.
@@ -612,17 +612,11 @@ fn finish(ctx: &FitCtx<'_>, fit: WindowFit) -> Result<CornerPhotometricFit, Blur
         s2 * cov[(I_H + 2, I_H + 5)],
         s2 * cov[(I_H + 5, I_H + 5)],
     );
-    if !(p_xx.is_finite()
-        && p_xy.is_finite()
-        && p_yy.is_finite()
-        && p_xx >= 0.0
-        && p_yy >= 0.0
-        && Sym2x2::new(p_xx, p_xy, p_yy).eigenvalues().0 >= -1e-12)
-    {
+    // Negative beyond rounding, or NaN: the pixels do not determine the position.
+    let position_var_min = Sym2x2::new(p_xx, p_xy, p_yy).eigenvalues().0;
+    if !(position_var_min.is_finite() && position_var_min >= -1e-12) {
         return Err(BlurDecline::Singular);
     }
-    let position_covariance =
-        PositionCovariance::new(p_xx.max(0.0) as f32, p_xy as f32, p_yy.max(0.0) as f32);
 
     let (axis0, v0) = axis_from_homography(&cov, h, 0).ok_or(BlurDecline::Singular)?;
     let (axis1, v1) = axis_from_homography(&cov, h, 1).ok_or(BlurDecline::Singular)?;
@@ -694,7 +688,6 @@ fn finish(ctx: &FitCtx<'_>, fit: WindowFit) -> Result<CornerPhotometricFit, Blur
 
     Ok(CornerPhotometricFit {
         position: Point2::new(p_raw[0] as f32, p_raw[1] as f32),
-        position_covariance,
         axes: [axis0, axis1],
         blur,
         blur_decline,

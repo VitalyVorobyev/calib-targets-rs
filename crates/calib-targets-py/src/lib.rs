@@ -218,6 +218,19 @@ pub(crate) fn chess_cfg_from_py(obj: Option<&Bound<'_, PyAny>>) -> PyResult<Dete
     from_py_json::<ChessConfigInput>(obj, "chess_cfg").map(DetectorConfig::from)
 }
 
+/// Every key of a corner config, the omitted ones with their default.
+///
+/// The Python `ChessConfig.from_dict` reads through this, so the defaults and the
+/// error messages are those of the Rust config.
+#[pyfunction]
+#[pyo3(signature = (config))]
+fn complete_chess_config(py: Python<'_>, config: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let config = DetectorConfig::from(from_py_json::<ChessConfigInput>(config, "ChessConfig")?);
+    let json =
+        serde_json::to_value(config).map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
+    json_to_py(py, &json)
+}
+
 pub(crate) fn chessboard_params_from_py(
     obj: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<chessboard::ChessboardParams> {
@@ -277,7 +290,6 @@ pub(crate) fn printable_document_from_py(
 ///
 /// `obj` must be a list of `ChessCorner`-shaped dicts:
 /// `{"position": [x, y], "axes": [{"angle": .., "sigma": ..}, {..}], "strength": ..}`
-/// plus an optional `"position_covariance": {"xx", "xy", "yy"} | None`
 /// — the same shape `serde_json` emits for `calib_targets_chessboard::ChessCorner`.
 /// A corner cloud obtained from `trace_chessboard_topological`'s `"corners"`
 /// field (which additionally carries an `"index"` key) is accepted as-is: the
@@ -337,6 +349,7 @@ pub(crate) fn sweep_preset_to_py<T: Serialize>(
 
 #[pymodule]
 fn _core(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(complete_chess_config, m)?)?;
     m.add_function(wrap_pyfunction!(detect::detect_charuco, m)?)?;
     m.add_function(wrap_pyfunction!(detect::detect_charuco_with_corners, m)?)?;
     m.add_function(wrap_pyfunction!(detect::detect_chessboard, m)?)?;

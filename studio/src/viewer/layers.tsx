@@ -15,7 +15,7 @@ import type { BaselineCorner, BaselineDiff, TopologicalDiagnosisWire } from "../
 
 // --- layer visibility ---------------------------------------------------------
 
-export type LayerId = "detection" | "edges" | "labels" | "rings" | "diff" | "ellipses" | "labelled" | "dropped";
+export type LayerId = "detection" | "edges" | "labels" | "rings" | "diff" | "labelled" | "dropped";
 
 export type Visibility = Record<LayerId, boolean>;
 
@@ -26,7 +26,6 @@ export const DEFAULT_VISIBILITY: Visibility = {
   labels: false,
   rings: true,
   diff: true,
-  ellipses: true,
   labelled: true,
   dropped: true,
 };
@@ -39,13 +38,8 @@ const NORMAL = "var(--normal)";
 const DEFECT = "var(--defect)";
 const WARN = "var(--warn)";
 
-/** What the detect view has to show, so the menu can say what is missing instead of hiding it. */
-export interface DetectAvailability {
-  baseline: boolean;
-  covariance: boolean;
-}
-
-export function detectMenu(visible: Visibility, available: DetectAvailability): StageLayer[] {
+/** Without a baseline the menu says so instead of hiding the diff layer. */
+export function detectMenu(visible: Visibility, hasBaseline: boolean): StageLayer[] {
   return [
     { id: "detection", label: "Corners", swatch: FEATURE, visible: visible.detection },
     { id: "edges", label: "Grid edges", swatch: STRUCTURE, visible: visible.edges },
@@ -53,17 +47,10 @@ export function detectMenu(visible: Visibility, available: DetectAvailability): 
     { id: "rings", label: "Origin / far", swatch: MODEL, visible: visible.rings },
     {
       id: "diff",
-      label: available.baseline ? "Baseline diff" : "Baseline diff (no baseline)",
+      label: hasBaseline ? "Baseline diff" : "Baseline diff (no baseline)",
       swatch: DEFECT,
       visible: visible.diff,
-      disabled: !available.baseline,
-    },
-    {
-      id: "ellipses",
-      label: available.covariance ? "Uncertainty ellipses" : "Uncertainty ellipses (no covariance)",
-      swatch: MODEL,
-      visible: visible.ellipses,
-      disabled: !available.covariance,
+      disabled: !hasBaseline,
     },
   ];
 }

@@ -68,7 +68,7 @@ pub(crate) fn detect_puzzlepole(
 ///   image: 2D numpy.ndarray[uint8] (H, W) grayscale image.
 ///   corners: list of `ChessCorner`-shaped dicts (see
 ///     `trace_chessboard_topological`'s `"corners"` output, or a custom
-///     upstream). `params.chess` is not read: `corners` is taken as given.
+///     upstream). `params.chess` is only validated: `corners` is taken as given.
 ///   params: dict with PuzzlePoleParams fields (must include `pole`).
 ///
 /// Returns:
@@ -144,7 +144,7 @@ pub(crate) fn diagnose_puzzlepole(
 
 /// `diagnose_puzzlepole` on a pre-detected corner cloud.
 ///
-/// `params.chess` is not read: `corners` is taken as given. See
+/// `params.chess` is only validated: `corners` is taken as given. See
 /// `detect_puzzlepole_with_corners` for the `corners` shape.
 #[pyfunction]
 #[pyo3(signature = (image, corners, *, params))]

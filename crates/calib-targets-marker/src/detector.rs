@@ -10,10 +10,10 @@ use crate::types::{CircleMatch, MarkerBoardDetection, MarkerBoardParams};
 
 use nalgebra::Point2;
 
-use calib_targets_chessboard::{detect_corner_frame, ChessCorner};
+use calib_targets_chessboard::ChessCorner;
 use calib_targets_chessboard::{ChessboardDetection, ChessboardDetector as ChessDetector};
 use calib_targets_core::{
-    Coord, GrayImageView, GridAlignment, LabeledCorner, TargetDetection, TargetKind,
+    ChessError, Coord, GrayImageView, GridAlignment, LabeledCorner, TargetDetection, TargetKind,
 };
 
 trait MarkerDiagSink {
@@ -122,13 +122,14 @@ impl MarkerBoardDetector {
     /// Construct a marker-board detector from its parameters.
     ///
     /// Validates board geometry, circle marker layout, circle-scoring tuning,
-    /// and the embedded chessboard detector parameters.
+    /// and the embedded chessboard and corner detector parameters.
     pub fn new(params: MarkerBoardParams) -> Result<Self, MarkerBoardParamsError> {
         validate_marker_board_params(&params)?;
         // chessboard detector is scale-invariant — it does not need
         // expected_rows/cols hints. The marker circles supply the geometry
         // constraint.
         let chessboard_detector = ChessDetector::new(params.chessboard.clone())?;
+        calib_targets_core::check_board_chess_config(&params.chess)?;
 
         Ok(Self {
             params,
@@ -149,7 +150,10 @@ impl MarkerBoardDetector {
     /// caller that wants to reuse one corner cloud across several detectors
     /// (or inspect it) can run it once and feed
     /// [`Self::detect_with_corners`].
-    pub fn detect_corners(&self, image: &GrayImageView<'_>) -> Vec<ChessCorner> {
+    pub fn detect_corners(
+        &self,
+        image: &GrayImageView<'_>,
+    ) -> Result<Vec<ChessCorner>, ChessError> {
         calib_targets_chessboard::detect_corners(image, &self.params.chess)
     }
 
@@ -158,12 +162,9 @@ impl MarkerBoardDetector {
     ///
     /// This is the ergonomic entry point: hand it an image and it does the
     /// whole pipeline. It gives the result of
-    /// `self.detect_with_corners(image, &self.detect_corners(image))` — reach
+    /// `self.detect_with_corners(image, &self.detect_corners(image)?)` — reach
     /// for [`Self::detect_with_corners`] when you already have a corner cloud
     /// (a custom upstream, or one shared across detectors).
-    ///
-    /// Running the corner pass itself, it also knows the frame's noise level
-    /// and records it on the result's [`quality`](MarkerBoardDetection::quality).
     ///
     /// # Errors
     ///
@@ -172,10 +173,7 @@ impl MarkerBoardDetector {
         &self,
         image: &GrayImageView<'_>,
     ) -> Result<MarkerBoardDetection, MarkerBoardDetectError> {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let mut result = self.detect_with_corners(image, &frame.corners)?;
-        result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        Ok(result)
+        self.detect_with_corners(image, &self.detect_corners(image)?)
     }
 
     /// Full detection from a pre-detected corner cloud, using image-space
@@ -210,12 +208,10 @@ impl MarkerBoardDetector {
         Result<MarkerBoardDetection, MarkerBoardDetectError>,
         MarkerBoardDiagnostics,
     ) {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let (mut result, diagnostics) = self.diagnose_with_corners(image, &frame.corners);
-        if let Ok(result) = &mut result {
-            result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
+        match self.detect_corners(image) {
+            Ok(corners) => self.diagnose_with_corners(image, &corners),
+            Err(err) => (Err(err.into()), MarkerBoardDiagnostics::default()),
         }
-        (result, diagnostics)
     }
 
     /// Full detection using image-space circle scoring, additionally
@@ -708,7 +704,7 @@ mod tests {
             inner_cols as u32,
             circles,
         ));
-        let corners = calib_targets_chessboard::detect_corners(&view, &params.chess);
+        let corners = calib_targets_chessboard::detect_corners(&view, &params.chess).unwrap();
         // Only keep 1 candidate per polarity -> cannot align all 3 circles (2 white + 1 black),
         // yet diagnostics must preserve all 3 pre-truncation candidates.
         params.match_params.max_candidates_per_polarity = 1;

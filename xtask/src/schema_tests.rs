@@ -114,7 +114,6 @@ fn schema_file_names_are_unique_and_json() {
 // ── DetectorConfig (chess_config.json) ───────────────────────────────────────
 
 #[test]
-#[allow(deprecated, reason = "Radon, until chess-corners 3.0")]
 fn chess_config_accepts_workspace_default_and_presets() {
     assert_valid(
         "chess_config.json",
@@ -122,12 +121,9 @@ fn chess_config_accepts_workspace_default_and_presets() {
         &default_chess_config(),
     );
     for (name, cfg) in [
-        ("DetectorConfig::default", DetectorConfig::default()),
-        ("chess", DetectorConfig::chess()),
         ("fast", DetectorConfig::fast()),
+        ("balanced", DetectorConfig::balanced()),
         ("thorough", DetectorConfig::thorough()),
-        ("radon", DetectorConfig::radon()),
-        ("radon_multiscale", DetectorConfig::radon_multiscale()),
     ] {
         assert_valid("chess_config.json", name, &cfg);
     }
@@ -181,8 +177,9 @@ fn chess_config_defaults_are_what_the_reader_fills_in() {
 fn chess_config_rejects_out_of_range() {
     for bad in [
         json!({"threshold": -1.0}),
-        json!({"upscale": {"fixed": 7}}),
-        json!({"strategy": {"sobel": {}}}),
+        json!({"scale": "sextuple"}),
+        json!({"refiner": {"sobel": {}}}),
+        json!({"upscale": {"fixed": 2}}),
     ] {
         assert_rejected("chess_config.json", "bad chess config", &bad);
     }

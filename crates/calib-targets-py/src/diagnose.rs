@@ -12,33 +12,22 @@ use crate::{
 /// Build the `{"result": ..., "diagnostics": ...}` payload shared by every
 /// `diagnose_*` pyfunction.
 ///
-/// `diagnostics` is `None` only when the facade could not construct the
-/// detector from the supplied params — the pipeline never ran, so there is
-/// nothing to report but the construction error, and this raises. Whenever
-/// the pipeline ran, `diagnostics` is `Some`, even on a failed detection:
-/// `result` then serializes to JSON `null` while `diagnostics` still carries
-/// best-effort evidence for overlay tooling.
+/// A miss gives `"result": null`, and `diagnostics` still carries best-effort
+/// evidence for overlay tooling. An invalid image or invalid params raise, as in
+/// the `detect_*` functions.
 pub(crate) fn diagnostics_payload<T: Serialize, D: Serialize>(
     result: Result<T, detect::DetectError>,
     diagnostics: Option<D>,
 ) -> PyResult<Value> {
-    let Some(diagnostics) = diagnostics else {
-        let err = result
-            .err()
-            .expect("diagnose_*: None diagnostics implies detector construction failed");
-        return Err(value_error(err.to_string()));
+    let result = match result {
+        Ok(detection) => Some(detection),
+        Err(err) if err.is_not_found() => None,
+        Err(err) => return Err(value_error(err.to_string())),
     };
-    let result_json = match result {
-        Ok(value) => {
-            serde_json::to_value(value).map_err(|err| PyRuntimeError::new_err(err.to_string()))?
-        }
-        Err(_) => Value::Null,
-    };
-    let diagnostics_json = serde_json::to_value(diagnostics)
-        .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
+    let to_json_error = |err: serde_json::Error| PyRuntimeError::new_err(err.to_string());
     Ok(serde_json::json!({
-        "result": result_json,
-        "diagnostics": diagnostics_json,
+        "result": serde_json::to_value(result).map_err(to_json_error)?,
+        "diagnostics": serde_json::to_value(diagnostics).map_err(to_json_error)?,
     }))
 }
 
@@ -72,7 +61,7 @@ pub(crate) fn diagnose_charuco(
 
 /// `diagnose_charuco` on a pre-detected corner cloud.
 ///
-/// `params.chess` is not read: `corners` is taken as given. See
+/// Of `params.chess` only the refiner is used: `corners` is taken as given. See
 /// `detect_charuco_with_corners` for the `corners` shape.
 #[pyfunction]
 #[pyo3(signature = (image, corners, *, params))]
@@ -124,7 +113,7 @@ pub(crate) fn diagnose_marker_board(
 
 /// `diagnose_marker_board` on a pre-detected corner cloud.
 ///
-/// `params.chess` is not read: `corners` is taken as given. See
+/// `params.chess` is only validated: `corners` is taken as given. See
 /// `detect_marker_board_with_corners` for the `corners` shape.
 #[pyfunction]
 #[pyo3(signature = (image, corners, *, params=None))]
@@ -175,7 +164,7 @@ pub(crate) fn diagnose_puzzleboard(
 
 /// `diagnose_puzzleboard` on a pre-detected corner cloud.
 ///
-/// `params.chess` is not read: `corners` is taken as given. See
+/// `params.chess` is only validated: `corners` is taken as given. See
 /// `detect_puzzleboard_with_corners` for the `corners` shape.
 #[pyfunction]
 #[pyo3(signature = (image, corners, *, params))]

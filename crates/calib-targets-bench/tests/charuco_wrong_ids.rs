@@ -20,11 +20,11 @@
 use calib_targets::aruco::resolve_dictionary;
 use calib_targets::charuco::{CharucoBoardSpec, CharucoDetector, CharucoParams};
 use calib_targets::core::GrayImageView;
+use calib_targets::detect::SearchScale;
 use calib_targets::printable::{
     board_primitives, CharucoTargetSpec, ChessboardTargetSpec, TargetSpec,
 };
 use calib_targets_bench::accuracy::render::{integrate, Camera, Pose, RenderSpec, Rendered, Scene};
-use chess_corners::UpscaleConfig;
 use nalgebra::{Point2, Translation2};
 
 const SQUARE_MM: f64 = 10.0;
@@ -105,12 +105,9 @@ fn run(i: usize, tally: &mut Tally) {
         marker as f32,
         dict(dictionary),
     );
-    for (search, upscale) in [
-        ("full", UpscaleConfig::Disabled),
-        ("double", UpscaleConfig::Fixed(2)),
-    ] {
+    for (search, scale) in [("full", SearchScale::Full), ("double", SearchScale::Double)] {
         let mut params = CharucoParams::for_board(board);
-        params.chess.upscale = upscale;
+        params.chess.scale = scale;
         let detector = CharucoDetector::new(params).expect("valid board");
         let Ok(detection) = detector.detect(&view) else {
             continue;

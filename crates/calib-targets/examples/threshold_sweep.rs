@@ -65,12 +65,12 @@ fn main() {
 
         let view = gray_view(&img);
         let cfg0 = default_chess_config().with_threshold(0.0);
-        let raw_at_zero = detect_corners(&view, &cfg0).len();
+        let raw_at_zero = detect_corners(&view, &cfg0).unwrap().len();
 
         print!("{:<58}", rel);
         for &t in THRESHOLDS {
             let cfg = default_chess_config().with_threshold(t);
-            let corners = detect_corners(&view, &cfg);
+            let corners = detect_corners(&view, &cfg).unwrap();
             let params = ChessboardParams::default();
             let detector = ChessboardDetector::new(params).expect("valid detector params");
             let detection = detector.detect(&corners);

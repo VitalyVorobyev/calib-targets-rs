@@ -67,6 +67,10 @@ jobs:
         # field is added: consumers deep-import the files.
         run: scripts/package-npm-schemas.sh crates/calib-targets-wasm/pkg
 
+      - name: Smoke test the package
+        # Also fails if the module was built without SIMD.
+        run: node crates/calib-targets-wasm/tests/smoke.mjs crates/calib-targets-wasm/pkg
+
       - name: Publish to npm
         working-directory: crates/calib-targets-wasm/pkg
         # Trusted publishing via GitHub OIDC; no long-lived npm token required.

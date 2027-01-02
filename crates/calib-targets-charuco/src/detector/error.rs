@@ -1,7 +1,14 @@
+use calib_targets_core::ChessError;
+
 /// Errors returned by the ChArUco detector.
 #[non_exhaustive]
 #[derive(thiserror::Error, Debug)]
 pub enum CharucoDetectError {
+    /// The corner pass could not run: the image buffer does not match its
+    /// dimensions, or the search needs more memory than the platform can
+    /// address.
+    #[error("corner detection failed: {0}")]
+    Corners(#[from] ChessError),
     /// No chessboard grid could be recovered from the input corners.
     #[error("chessboard not detected")]
     ChessboardNotDetected,
@@ -18,10 +25,11 @@ pub enum CharucoDetectError {
 
 impl CharucoDetectError {
     /// Whether this is a miss — the image holds no ChArUco board this detector
-    /// can identify — rather than a misuse. Every variant today is a miss; a
-    /// bad board spec is reported by `CharucoDetector::new` instead.
+    /// can identify — rather than a misuse. A bad board spec or configuration is
+    /// reported by `CharucoDetector::new` instead.
     pub fn is_not_found(&self) -> bool {
         match self {
+            Self::Corners(_) => false,
             Self::ChessboardNotDetected | Self::NoMarkers | Self::AlignmentFailed { .. } => true,
         }
     }

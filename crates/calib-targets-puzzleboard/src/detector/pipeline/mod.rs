@@ -2,11 +2,13 @@
 
 use std::cmp::Ordering;
 
-use calib_targets_chessboard::{detect_corner_frame, ChessCorner};
+use calib_targets_chessboard::ChessCorner;
 use calib_targets_chessboard::{
     ChessboardCorner, ChessboardDetection, ChessboardDetector as ChessDetector,
 };
-use calib_targets_core::{Coord, GrayImageView, LabeledCorner, TargetDetection, TargetKind};
+use calib_targets_core::{
+    ChessError, Coord, GrayImageView, LabeledCorner, TargetDetection, TargetKind,
+};
 use nalgebra::Point2;
 
 use crate::board::{PuzzleBoardSpec, PuzzleBoardSpecError, MASTER_COLS, MASTER_ROWS};
@@ -52,9 +54,9 @@ pub struct PuzzleBoardDetector {
 impl PuzzleBoardDetector {
     /// Create a new detector from the given parameters.
     ///
-    /// Validates the board geometry and returns
-    /// [`PuzzleBoardSpecError`] if `params.board` is invalid (e.g. rows or
-    /// cols are zero, or the master origin is out of range).
+    /// Returns [`PuzzleBoardSpecError`] if `params.board` is invalid (e.g. rows
+    /// or cols are zero, or the master origin is out of range), or one of the
+    /// embedded configurations, `params.chessboard` and `params.chess`, is.
     pub fn new(params: PuzzleBoardParams) -> Result<Self, PuzzleBoardSpecError> {
         let _ = PuzzleBoardSpec::with_origin(
             params.board.rows,
@@ -64,6 +66,7 @@ impl PuzzleBoardDetector {
             params.board.origin_col,
         )?;
         let chessboard = ChessDetector::new(params.chessboard.clone())?;
+        calib_targets_core::check_board_chess_config(&params.chess)?;
         Ok(Self { params, chessboard })
     }
 
@@ -90,7 +93,10 @@ impl PuzzleBoardDetector {
     /// caller that wants to reuse one corner cloud across several detectors
     /// (or inspect it) can run it once and feed
     /// [`Self::detect_with_corners`].
-    pub fn detect_corners(&self, image: &GrayImageView<'_>) -> Vec<ChessCorner> {
+    pub fn detect_corners(
+        &self,
+        image: &GrayImageView<'_>,
+    ) -> Result<Vec<ChessCorner>, ChessError> {
         calib_targets_chessboard::detect_corners(image, &self.params.chess)
     }
 
@@ -100,22 +106,17 @@ impl PuzzleBoardDetector {
     ///
     /// This is the ergonomic entry point: hand it an image and it does the
     /// whole pipeline. It gives the result of
-    /// `self.detect_with_corners(image, &self.detect_corners(image))` — reach
+    /// `self.detect_with_corners(image, &self.detect_corners(image)?)` — reach
     /// for [`Self::detect_with_corners`] when you already have a corner cloud
     /// (a custom upstream, or one shared across detectors).
     ///
     /// The error and tie-breaking semantics are those of
-    /// [`Self::detect_with_corners`]. Running the corner pass itself, it also
-    /// knows the frame's noise level and records it on the result's
-    /// [`quality`](PuzzleBoardDetection::quality).
+    /// [`Self::detect_with_corners`].
     pub fn detect(
         &self,
         image: &GrayImageView<'_>,
     ) -> Result<PuzzleBoardDetection, PuzzleBoardDetectError> {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let mut result = self.detect_with_corners(image, &frame.corners)?;
-        result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
-        Ok(result)
+        self.detect_with_corners(image, &self.detect_corners(image)?)
     }
 
     /// Detect a PuzzleBoard in `image` using raw ChESS corner features.
@@ -175,12 +176,10 @@ impl PuzzleBoardDetector {
         Result<PuzzleBoardDetection, PuzzleBoardDetectError>,
         PuzzleBoardDiagnostics,
     ) {
-        let frame = detect_corner_frame(image, &self.params.chess);
-        let (mut result, diagnostics) = self.diagnose_with_corners(image, &frame.corners);
-        if let Ok(result) = &mut result {
-            result.quality = result.quality.with_noise_sigma(frame.noise_sigma);
+        match self.detect_corners(image) {
+            Ok(corners) => self.diagnose_with_corners(image, &corners),
+            Err(err) => (Err(err.into()), PuzzleBoardDiagnostics::default()),
         }
-        (result, diagnostics)
     }
 
     /// Detect a PuzzleBoard and additionally return per-call diagnostics
@@ -446,7 +445,6 @@ impl PuzzleBoardDetector {
             let target = master_target_position(master_i, master_j, self.params.board.cell_size);
             out_corners.push(
                 LabeledCorner::new(lc.position, lc.score)
-                    .with_position_covariance(lc.position_covariance)
                     .with_grid(Coord::new(master_i, master_j))
                     .with_id(id)
                     .with_target_position(target),

@@ -44,7 +44,7 @@ mod pattern;
 use crate::charuco::{CharucoBoard, CharucoBoardSpec, CharucoDetection};
 use crate::chessboard::ChessboardDetection;
 use crate::core::blur::{estimate_corner_blur, fit_corner_photometric, BlurPattern};
-use crate::core::{DetectionQuality, GrayImageView, Homography, LabeledCorner, PositionCovariance};
+use crate::core::{DetectionQuality, GrayImageView, Homography, LabeledCorner};
 use crate::marker::{MarkerBoardDetection, MarkerBoardSpec};
 use crate::puzzleboard::PuzzleBoardDetection;
 use nalgebra::Point2;
@@ -201,17 +201,16 @@ fn apply_corners_refinement<C>(
     corners: &mut [C],
     quality: &mut DetectionQuality,
     refinement: &BoardPhotometricRefinement,
-    update: impl Fn(&mut C, Point2<f32>, PositionCovariance),
+    position: impl Fn(&mut C) -> &mut Point2<f32>,
     to_labeled: impl Fn(&C) -> LabeledCorner,
 ) {
-    let old_noise_sigma = quality.noise_sigma;
     for (corner, res) in corners.iter_mut().zip(&refinement.corners) {
         if let Ok(fit) = res {
-            update(corner, fit.position, fit.position_covariance);
+            *position(corner) = fit.position;
         }
     }
     let labeled: Vec<LabeledCorner> = corners.iter().map(to_labeled).collect();
-    *quality = DetectionQuality::from_corners(&labeled).with_noise_sigma(old_noise_sigma);
+    *quality = DetectionQuality::from_corners(&labeled);
 }
 
 /// The blur at every corner of a chessboard detection, in
@@ -254,7 +253,7 @@ pub fn marker_board_blur(
     run_board_blur(prepare_marker_board(board, detection, None), image)
 }
 
-/// Jointly fit corner positions, covariances, axes, photometry, and blur across
+/// Jointly fit corner positions, axes, photometry, and blur across
 /// a chessboard detection.
 pub fn chessboard_photometric(
     image: &GrayImageView<'_>,
@@ -265,7 +264,7 @@ pub fn chessboard_photometric(
     run_board_photometric(&prepared, image, options)
 }
 
-/// Jointly fit corner positions, covariances, axes, photometry, and blur across
+/// Jointly fit corner positions, axes, photometry, and blur across
 /// a ChArUco detection.
 pub fn charuco_photometric(
     image: &GrayImageView<'_>,
@@ -277,7 +276,7 @@ pub fn charuco_photometric(
     run_board_photometric(&prepared, image, options)
 }
 
-/// Jointly fit corner positions, covariances, axes, photometry, and blur across
+/// Jointly fit corner positions, axes, photometry, and blur across
 /// a PuzzleBoard detection.
 pub fn puzzleboard_photometric(
     image: &GrayImageView<'_>,
@@ -292,7 +291,7 @@ pub fn puzzleboard_photometric(
     run_board_photometric(&prepared, image, options)
 }
 
-/// Jointly fit corner positions, covariances, axes, photometry, and blur across
+/// Jointly fit corner positions, axes, photometry, and blur across
 /// a marker-board detection.
 pub fn marker_board_photometric(
     image: &GrayImageView<'_>,
@@ -317,10 +316,7 @@ pub fn refine_chessboard_corners(
         &mut detection.corners,
         &mut detection.quality,
         &refinement,
-        |c, pos, cov| {
-            c.position = pos;
-            c.position_covariance = Some(cov);
-        },
+        |c| &mut c.position,
         |c| c.to_labeled(),
     );
     refinement
@@ -339,10 +335,7 @@ pub fn refine_charuco_corners(
         &mut detection.corners,
         &mut detection.quality,
         &refinement,
-        |c, pos, cov| {
-            c.position = pos;
-            c.position_covariance = Some(cov);
-        },
+        |c| &mut c.position,
         |c| c.to_labeled(),
     );
     refinement
@@ -361,10 +354,7 @@ pub fn refine_puzzleboard_corners(
         &mut detection.corners,
         &mut detection.quality,
         &refinement,
-        |c, pos, cov| {
-            c.position = pos;
-            c.position_covariance = Some(cov);
-        },
+        |c| &mut c.position,
         |c| c.to_labeled(),
     );
     refinement
@@ -384,10 +374,7 @@ pub fn refine_marker_board_corners(
         &mut detection.corners,
         &mut detection.quality,
         &refinement,
-        |c, pos, cov| {
-            c.position = pos;
-            c.position_covariance = Some(cov);
-        },
+        |c| &mut c.position,
         |c| c.to_labeled(),
     );
     refinement

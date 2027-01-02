@@ -18,14 +18,40 @@ pub use print::*;
 
 use calib_targets::detect::DetectError;
 use calib_targets_core::{ChessConfigInput, DetectorConfig, GrayImageView};
+use js_sys::{Array, Object, Reflect, Symbol};
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
+/// Read a parameter. At any depth, a key that holds `undefined` counts as
+/// omitted, and so does a `null` in place of a corner config (the `chess` key):
+/// `serde_wasm_bindgen` alone reads `undefined` as `null`, which has a meaning
+/// of its own for some keys.
 pub(crate) fn from_js<T: serde::de::DeserializeOwned>(val: JsValue) -> Result<T, JsError> {
-    serde_wasm_bindgen::from_value(val).map_err(|e| JsError::new(&e.to_string()))
+    serde_wasm_bindgen::from_value(without_omitted(val)).map_err(|e| JsError::new(&e.to_string()))
+}
+
+fn without_omitted(val: JsValue) -> JsValue {
+    if Array::is_array(&val) {
+        let items = Array::from(&val);
+        return items.iter().map(without_omitted).collect::<Array>().into();
+    }
+    // Something iterable, such as a typed array, is a value, not a set of keys.
+    if !val.is_object() || Reflect::has(&val, &Symbol::iterator()).unwrap_or(true) {
+        return val;
+    }
+    let kept = Array::new();
+    for entry in Object::entries(val.unchecked_ref()).iter() {
+        let entry: Array = entry.unchecked_into();
+        let (key, item) = (entry.get(0), entry.get(1));
+        if !(item.is_undefined() || item.is_null() && key == "chess") {
+            kept.push(&Array::of2(&key, &without_omitted(item)));
+        }
+    }
+    Object::from_entries(&kept).map_or(val, JsValue::from)
 }
 
 /// Serialize a Rust value into the plain JS shape `typescript-extras.d.ts`
@@ -46,18 +72,34 @@ pub(crate) fn to_js<T: serde::Serialize>(val: &T) -> Result<JsValue, JsError> {
         .map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// A facade detection result as JS sees it: the detection, or `null` for a
-/// miss ([`DetectError::is_not_found`]). Any other error is a misuse — a
-/// malformed image, an invalid board spec or parameters — and throws. Every
-/// `detect_*` function follows this one convention.
+/// The detection, or `None` for a miss ([`DetectError::is_not_found`]). Any
+/// other error is a misuse — a malformed image, an invalid board spec or
+/// parameters — and throws. Every `detect_*` and `diagnose_*` function follows
+/// this one convention.
+fn found<T>(result: Result<T, DetectError>) -> Result<Option<T>, JsError> {
+    match result {
+        Ok(detection) => Ok(Some(detection)),
+        Err(err) if err.is_not_found() => Ok(None),
+        Err(err) => Err(err.into()),
+    }
+}
+
+/// A facade detection result as JS sees it: the detection, or `null` for a miss.
 pub(crate) fn detection_to_js<T: serde::Serialize>(
     result: Result<T, DetectError>,
 ) -> Result<JsValue, JsError> {
-    match result {
-        Ok(detection) => to_js(&detection),
-        Err(err) if err.is_not_found() => Ok(JsValue::NULL),
-        Err(err) => Err(JsError::new(&err.to_string())),
-    }
+    to_js(&found(result)?)
+}
+
+/// A facade diagnosis as JS sees it: `{ result, diagnostics }`, with a `null`
+/// `result` for a miss.
+pub(crate) fn diagnosis_to_js<T: serde::Serialize, D: serde::Serialize>(
+    (result, diagnostics): (Result<T, DetectError>, Option<D>),
+) -> Result<JsValue, JsError> {
+    to_js(&serde_json::json!({
+        "result": found(result)?,
+        "diagnostics": diagnostics,
+    }))
 }
 
 pub(crate) fn gray_view<'a>(

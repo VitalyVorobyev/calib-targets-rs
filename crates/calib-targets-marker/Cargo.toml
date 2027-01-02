@@ -36,7 +36,6 @@ thiserror.workspace = true
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
-chess-corners = { workspace = true, features = ["rayon"] }
 image.workspace = true
 log.workspace = true
 projective-grid.workspace = true

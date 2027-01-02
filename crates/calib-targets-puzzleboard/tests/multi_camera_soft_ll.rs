@@ -20,38 +20,13 @@ use calib_targets_core::GrayImageView;
 type PerViewOrigin = Option<(i32, i32)>;
 type TargetPositionMap = HashMap<(i32, i32), (f32, f32)>;
 type SixViewResult = (Vec<PerViewOrigin>, Vec<TargetPositionMap>);
-use calib_targets::detect::default_chess_config;
+use calib_targets::detect::{default_chess_config, detect_corners, gray_view};
 use calib_targets_print::{PageSize, PrintableTargetDocument, PuzzleBoardTargetSpec, TargetSpec};
 use calib_targets_puzzleboard::{
     PuzzleBoardDetector, PuzzleBoardParams, PuzzleBoardScoringMode, PuzzleBoardSearchMode,
     PuzzleBoardSpec,
 };
-use chess_corners::{CornerDescriptor, Detector as ChessDetector};
 use image::{ImageBuffer, Luma};
-use nalgebra::Point2;
-
-fn adapt(c: &CornerDescriptor) -> TargetCorner {
-    TargetCorner::new(
-        Point2::new(c.x, c.y),
-        // `axes` is `None` only when the upstream orientation fit is
-        // skipped; these fixtures always fit it.
-        c.axes
-            .map(|a| {
-                [
-                    calib_targets_core::AxisEstimate {
-                        angle: a[0].angle,
-                        fit_std_error: a[0].fit_std_error,
-                    },
-                    calib_targets_core::AxisEstimate {
-                        angle: a[1].angle,
-                        fit_std_error: a[1].fit_std_error,
-                    },
-                ]
-            })
-            .expect("orientation fit enabled"),
-        c.response,
-    )
-}
 
 fn render_png_to_gray_image(bundle_bytes: &[u8]) -> ImageBuffer<Luma<u8>, Vec<u8>> {
     let img = image::load_from_memory(bundle_bytes).expect("decode PNG");
@@ -74,10 +49,7 @@ fn run_six_views(mode: PuzzleBoardScoringMode) -> SixViewResult {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let cfg = default_chess_config();
-    let mut chess_detector = ChessDetector::new(cfg).expect("build ChESS detector");
-    let descriptors = chess_detector.detect(&gray).expect("ChESS detection");
-    let all_corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
+    let all_corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     let view = GrayImageView {
         width: gray.width() as usize,

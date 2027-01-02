@@ -163,45 +163,10 @@ static ct_optional_f32_t ct_native_none_f32(void) {
   return out;
 }
 
-static ct_refiner_config_t ct_native_default_refiner(void) {
-  ct_refiner_config_t config;
-  memset(&config, 0, sizeof(config));
-  config.kind = CT_REFINER_KIND_SADDLE_POINT;
-  config.center_of_mass.radius = 2;
-  config.saddle_point.radius = 2;
-  config.saddle_point.det_margin = 1e-3f;
-  config.saddle_point.max_offset = 1.5f;
-  config.saddle_point.min_abs_det = 1e-4f;
-  return config;
-}
-
-static ct_chess_config_t ct_native_default_shared_chess_config(void) {
-  ct_chess_config_t config;
-  memset(&config, 0, sizeof(config));
-  config.params.use_radius10 = CT_FALSE;
-  /* ABI 3.0.0: single absolute response floor (was threshold_rel +
-     threshold_abs); 15.0 is the workspace production default. */
-  config.params.threshold = 15.0f;
-  config.params.nms_radius = 2;
-  config.params.min_cluster_size = 2;
-  config.params.refiner = ct_native_default_refiner();
-  config.multiscale.pyramid.num_levels = 1;
-  config.multiscale.pyramid.min_size = 128;
-  config.multiscale.refinement_radius = 3;
-  config.multiscale.merge_radius = 3.0f;
-  config.upscale.mode = CT_UPSCALE_MODE_DISABLED;
-  config.upscale.factor = 2;
-  /* ABI 6.0.0: opt into the position covariance (zero-initialised: off),
-     with the pixel noise estimated per image (noise_sigma unset). */
-  config.noise_sigma.has_value = CT_FALSE;
-  config.uncertainty = CT_UNCERTAINTY_PROPAGATED;
-  return config;
-}
-
 static ct_chessboard_detector_config_t ct_native_default_chessboard_detector_config(void) {
   ct_chessboard_detector_config_t config;
   memset(&config, 0, sizeof(config));
-  config.chess = ct_native_default_shared_chess_config();
+  ct_chess_config_init_default(&config.chess);
   // C ABI: the chessboard detector's 30-field `ct_chessboard_params_t`
   // mirrors `DetectorParams`. The `init_default` helper populates a
   // valid default-configured value; callers override individual fields
@@ -212,50 +177,11 @@ static ct_chessboard_detector_config_t ct_native_default_chessboard_detector_con
   return config;
 }
 
-/* Number of corners whose `position_covariance` is set and positive
- * definite. Any set covariance that is not positive definite counts as a
- * failure: the function returns `(size_t)-1`. */
-static size_t ct_native_count_valid_covariances(const ct_chessboard_corner_t *corners,
-                                                size_t corners_len) {
-  size_t valid = 0;
-  size_t i = 0;
-  for (i = 0; i < corners_len; ++i) {
-    const ct_position_covariance_t *c = &corners[i].position_covariance;
-    if (corners[i].has_position_covariance != CT_TRUE) {
-      continue;
-    }
-    if (!(c->xx > 0.0f && c->yy > 0.0f && c->xx * c->yy - c->xy * c->xy > 0.0f)) {
-      return (size_t)-1;
-    }
-    ++valid;
-  }
-  return valid;
-}
-
-/* Whether a chessboard result's `quality` is internally consistent and
- * populated, as it is for a lossless frame detected with the covariance on:
- * noise known, covariances on (nearly) every corner, a local check over at
- * least one corner. */
+/* Whether a chessboard result's `quality` is populated, as it is for a full
+ * board: a local check over at least one corner. */
 static int ct_native_quality_is_sane(const ct_detection_quality_t *q, size_t corners_len) {
-  if (q->noise_sigma.has_value != CT_TRUE || !(q->noise_sigma.value >= 0.0f)) {
-    return 0;
-  }
-  if (!(q->covariance_coverage >= 0.9f && q->covariance_coverage <= 1.0f)) {
-    return 0;
-  }
-  if (q->median_sigma_px.has_value != CT_TRUE || q->p95_sigma_px.has_value != CT_TRUE ||
-      !(q->median_sigma_px.value > 0.0f) || q->p95_sigma_px.value < q->median_sigma_px.value) {
-    return 0;
-  }
-  if (q->local_residual_count == 0 || q->local_residual_count > corners_len ||
-      q->local_residual_rms_px.has_value != CT_TRUE || !(q->local_residual_rms_px.value > 0.0f)) {
-    return 0;
-  }
-  if (q->variance_factor_count == 0 || q->variance_factor_count > q->local_residual_count ||
-      q->variance_factor.has_value != CT_TRUE || !(q->variance_factor.value > 0.0f)) {
-    return 0;
-  }
-  return 1;
+  return q->local_residual_count > 0 && q->local_residual_count <= corners_len &&
+         q->local_residual_rms_px.has_value == CT_TRUE && q->local_residual_rms_px.value > 0.0f;
 }
 
 #endif

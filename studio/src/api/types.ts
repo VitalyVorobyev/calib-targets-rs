@@ -38,13 +38,6 @@ export interface DatasetResponse {
 
 // --- detection -------------------------------------------------------------
 
-/** A corner's position covariance, image pixels squared (calib-targets' `position_covariance`). */
-export interface PositionCovariance {
-  xx: number;
-  xy: number;
-  yy: number;
-}
-
 export interface BaselineCorner {
   i: number;
   j: number;
@@ -52,8 +45,6 @@ export interface BaselineCorner {
   y: number;
   id?: number;
   score: number;
-  /** Present once the server reports per-corner covariance; absent (or null) before. */
-  position_covariance?: PositionCovariance | null;
 }
 
 export interface BaselineImage {
@@ -86,7 +77,7 @@ export interface BaselineDiff {
 }
 
 export type EngineReq = "pipeline" | "grid";
-export type OrientationMethodReq = "ring_fit" | "disk_fit";
+export type OrientationMethod = "ring_fit" | "disk_fit";
 
 /**
  * Partial ChessboardParams override (top-level-key merge over defaults).
@@ -166,7 +157,7 @@ export interface DetectRequest {
   board?: BoardReq | undefined;
   engine?: EngineReq;
   params?: DetectorParamsOverride;
-  orientation_method?: OrientationMethodReq;
+  orientation?: OrientationMethod;
   compare_baseline?: boolean;
   sweep?: boolean;
 }
@@ -235,7 +226,7 @@ export interface DiagnoseRequest {
   label: string;
   algorithm?: DiagnoseAlgorithm;
   params?: DetectorParamsOverride;
-  orientation_method?: OrientationMethodReq;
+  orientation?: OrientationMethod;
 }
 
 export type DiagnoseResponse = {
@@ -284,5 +275,5 @@ export interface RunRequest {
   group?: string;
   params?: DetectorParamsOverride;
   engine?: EngineReq;
-  orientation_method?: OrientationMethodReq;
+  orientation?: OrientationMethod;
 }

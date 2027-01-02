@@ -39,7 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match detect::detect_chessboard(&detect::gray_view(&img), &chess_cfg, &params) {
         Ok(det) => println!("labelled {} corners", det.corners.len()),
-        Err(err) => println!("no board: {err}"),
+        // `is_not_found` separates a miss from a misuse (a bad image or config).
+        Err(err) if err.is_not_found() => println!("no board: {err}"),
+        Err(err) => return Err(err.into()),
     }
     Ok(())
 }
@@ -201,9 +203,9 @@ Canonical guide: [printable-target book chapter][printable-book].
 
 ## Migrating to the current release
 
-0.19 has no API change, but corners move by a fraction of a pixel: the
-saddle-point refiner now places them. `default_chess_config().without_refiner()`
-brings the previous placement back. See the [Migration Guide][migration].
+0.20 finds the same corners as 0.19, but the corner config has four fields, and a
+saved config has to be rewritten once. Corners no longer carry a position
+covariance. See the [Migration Guide][migration].
 
 [migration]: https://vitalyvorobyev.github.io/calib-targets-rs/book/migration.html
 

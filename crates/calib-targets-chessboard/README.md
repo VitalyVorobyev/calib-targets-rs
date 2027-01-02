@@ -126,8 +126,8 @@ See the [parameter reference][tuning-chapter] for field-by-field guidance.
 
 - **Small or blurry board** — too few `ChessCorner`s reach the
   detector. Tune the upstream ChESS corner detector (its
-  `chess-corners` `DetectorConfig` — e.g. enable a multiscale pyramid for
-  large frames, or `upscale` for small cells — and lower
+  `chess-corners` `DetectorConfig` — e.g. `scale` `Half` for
+  large frames, or `Double` for small cells — and lower
   `min_corner_strength`, the corner-response floor that binds by default),
   then try
   `ChessboardParams::sweep_default()` which varies clustering/attachment

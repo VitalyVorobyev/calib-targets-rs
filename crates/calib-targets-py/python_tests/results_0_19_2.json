@@ -1,0 +1,436 @@
+{
+ "ChessboardDetectionResult": {
+  "corners": [
+   {
+    "position": [
+     183.4837188720703,
+     164.8741912841797
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 0,
+     "v": 0
+    },
+    "input_index": 10,
+    "score": 819.199951171875
+   },
+   {
+    "position": [
+     224.2454376220703,
+     163.65782165527344
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 1,
+     "v": 0
+    },
+    "input_index": 9,
+    "score": 838.0
+   }
+  ],
+  "cell_size": 41.14521789550781,
+  "quality": {
+   "noise_sigma": null,
+   "covariance_coverage": 0.0,
+   "median_sigma_px": null,
+   "p95_sigma_px": null,
+   "local_residual_count": 45,
+   "local_residual_rms_px": 0.11985727399587631,
+   "variance_factor_count": 0,
+   "variance_factor": null
+  }
+ },
+ "CharucoDetection": {
+  "corners": [
+   {
+    "position": [
+     636.7601318359375,
+     35.56795883178711
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 15,
+     "v": 4
+    },
+    "id": 77,
+    "target_position": [
+     78.0,
+     20.799999237060547
+    ],
+    "score": 36.5999755859375
+   },
+   {
+    "position": [
+     660.9788208007812,
+     64.83788299560547
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 16,
+     "v": 4
+    },
+    "id": 78,
+    "target_position": [
+     83.19999694824219,
+     20.799999237060547
+    ],
+    "score": 39.20001220703125
+   }
+  ],
+  "markers": [
+   {
+    "id": 192,
+    "gc": {
+     "u": 3,
+     "v": 1
+    },
+    "rotation": 1,
+    "hamming": 0,
+    "score": 0.6886749267578125,
+    "border_score": 1.0,
+    "code": 63838,
+    "inverted": false,
+    "corners_rect": [
+     [
+      120.0,
+      60.0
+     ],
+     [
+      180.0,
+      60.0
+     ],
+     [
+      180.0,
+      120.0
+     ],
+     [
+      120.0,
+      120.0
+     ]
+    ],
+    "corners_img": [
+     [
+      39.03207015991211,
+      113.53488159179688
+     ],
+     [
+      76.81079864501953,
+      94.63877868652344
+     ],
+     [
+      95.47061157226562,
+      126.7648696899414
+     ],
+     [
+      57.29975891113281,
+      146.16854858398438
+     ]
+    ]
+   }
+  ],
+  "alignment": {
+   "lattice": "square",
+   "matrix": [
+    [
+     0,
+     1
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "translation": [
+    9,
+    20
+   ]
+  },
+  "quality": {
+   "noise_sigma": null,
+   "covariance_coverage": 0.0,
+   "median_sigma_px": null,
+   "p95_sigma_px": null,
+   "local_residual_count": 92,
+   "local_residual_rms_px": 0.2934379279613495,
+   "variance_factor_count": 0,
+   "variance_factor": null
+  }
+ },
+ "MarkerBoardDetection": {
+  "corners": [
+   {
+    "position": [
+     622.8865966796875,
+     316.6322326660156
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 3,
+     "v": 6
+    },
+    "id": 135,
+    "target_position": null,
+    "score": 1187.4000244140625
+   },
+   {
+    "position": [
+     585.4669799804688,
+     319.5962219238281
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 4,
+     "v": 6
+    },
+    "id": 136,
+    "target_position": null,
+    "score": 1070.39990234375
+   }
+  ],
+  "alignment": {
+   "lattice": "square",
+   "matrix": [
+    [
+     -1,
+     0
+    ],
+    [
+     0,
+     -1
+    ]
+   ],
+   "translation": [
+    20,
+    16
+   ]
+  },
+  "quality": {
+   "noise_sigma": null,
+   "covariance_coverage": 0.0,
+   "median_sigma_px": null,
+   "p95_sigma_px": null,
+   "local_residual_count": 125,
+   "local_residual_rms_px": 0.1229371428489685,
+   "variance_factor_count": 0,
+   "variance_factor": null
+  }
+ },
+ "PuzzleBoardDetection": {
+  "corners": [
+   {
+    "position": [
+     590.5,
+     590.5
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 30,
+     "v": 18
+    },
+    "id": 9048,
+    "target_position": [
+     360.0,
+     216.0
+    ],
+    "score": 612.0
+   },
+   {
+    "position": [
+     708.5,
+     590.5
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 31,
+     "v": 18
+    },
+    "id": 9049,
+    "target_position": [
+     372.0,
+     216.0
+    ],
+    "score": 612.0
+   }
+  ],
+  "alignment": {
+   "lattice": "square",
+   "matrix": [
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "translation": [
+    30,
+    18
+   ]
+  },
+  "decode": {
+   "edges_observed": 180,
+   "edges_matched": 180,
+   "mean_confidence": 0.8407062888145447,
+   "bit_error_rate": 0.0,
+   "logical_bits": 54,
+   "logical_bit_error_rate": 0.0,
+   "dot_dissent_rate": 0.0,
+   "master_origin_row": 18,
+   "master_origin_col": 30
+  },
+  "quality": {
+   "noise_sigma": null,
+   "covariance_coverage": 0.0,
+   "median_sigma_px": null,
+   "p95_sigma_px": null,
+   "local_residual_count": 81,
+   "local_residual_rms_px": 0.16639208793640137,
+   "variance_factor_count": 0,
+   "variance_factor": null
+  }
+ },
+ "PuzzlePoleDetection": {
+  "corners": [
+   {
+    "position": [
+     106.09477996826172,
+     156.28445434570312
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 11,
+     "v": 20
+    },
+    "id": 271,
+    "surface_position": [
+     220.0,
+     400.0
+    ],
+    "object_position": [
+     38.19721221923828,
+     -66.15945434570312,
+     220.0
+    ],
+    "score": 1059.199951171875
+   },
+   {
+    "position": [
+     129.88046264648438,
+     161.39442443847656
+    ],
+    "position_covariance": null,
+    "grid": {
+     "u": 11,
+     "v": 21
+    },
+    "id": 284,
+    "surface_position": [
+     220.0,
+     420.0
+    ],
+    "object_position": [
+     54.01899337768555,
+     -54.018959045410156,
+     220.0
+    ],
+    "score": 1523.199951171875
+   }
+  ],
+  "alignment": {
+   "lattice": "square",
+   "matrix": [
+    [
+     0,
+     -1
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "translation": [
+    11,
+    22
+   ]
+  },
+  "decode": {
+   "edges_observed": 142,
+   "edges_matched": 142,
+   "mean_confidence": 0.8604641556739807,
+   "bit_error_rate": 0.0,
+   "logical_bits": 48,
+   "logical_bit_error_rate": 0.0,
+   "dot_dissent_rate": 0.0,
+   "master_origin_row": 22,
+   "master_origin_col": 11
+  },
+  "spec": {
+   "circumference_squares": 24,
+   "start_row": 242,
+   "axial_start_col": 0,
+   "axial_squares": 12,
+   "cell_size_mm": 20.0
+  },
+  "quality": {
+   "noise_sigma": null,
+   "covariance_coverage": 0.0,
+   "median_sigma_px": null,
+   "p95_sigma_px": null,
+   "local_residual_count": 0,
+   "local_residual_rms_px": null,
+   "variance_factor_count": 0,
+   "variance_factor": null
+  }
+ },
+ "with_covariance": {
+  "corners": [
+   {
+    "position": [
+     183.4837188720703,
+     164.8741912841797
+    ],
+    "position_covariance": {
+     "xx": 0.003013845533132553,
+     "xy": -2.1700474462704733e-05,
+     "yy": 0.003010621527209878
+    },
+    "grid": {
+     "u": 0,
+     "v": 0
+    },
+    "input_index": 10,
+    "score": 819.199951171875
+   },
+   {
+    "position": [
+     224.2454376220703,
+     163.65782165527344
+    ],
+    "position_covariance": {
+     "xx": 0.002984678605571389,
+     "xy": 2.146185579476878e-05,
+     "yy": 0.002996868221089244
+    },
+    "grid": {
+     "u": 1,
+     "v": 0
+    },
+    "input_index": 9,
+    "score": 838.0
+   }
+  ],
+  "cell_size": 41.14521789550781,
+  "quality": {
+   "noise_sigma": 2.0,
+   "covariance_coverage": 1.0,
+   "median_sigma_px": 0.0551099069416523,
+   "p95_sigma_px": 0.05665558949112892,
+   "local_residual_count": 45,
+   "local_residual_rms_px": 0.11985727399587631,
+   "variance_factor_count": 45,
+   "variance_factor": 1.0086688995361328
+  }
+ }
+}

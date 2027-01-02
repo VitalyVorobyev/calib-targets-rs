@@ -13,7 +13,7 @@ Examples:
         testdata/02-topo-grid/GeminiChess2.png \
         testdata/puzzleboard_reference/example2.png \
         --threshold 100 \
-        --orientation-method both
+        --orientation both
 
     .venv/bin/python tools/render_chess_corner_overlays.py \
         testdata/02-topo-grid/GeminiChess2.png \
@@ -68,12 +68,12 @@ def trace_payload(
     image: np.ndarray,
     *,
     threshold: float,
-    orientation_method: str,
+    orientation: str,
     pre_blur_sigma_px: float,
 ) -> dict[str, Any]:
     chess_cfg = ct.ChessConfig(
         threshold=threshold,
-        orientation_method=orientation_method,
+        orientation=orientation,
     )
     params = ct.ChessboardParams()
     return ct.trace_chessboard_topological(
@@ -247,7 +247,7 @@ def config_slug(args: argparse.Namespace) -> str:
 
 def render(args: argparse.Namespace) -> dict[str, Any]:
     threshold = args.threshold
-    methods = method_list(args.orientation_method)
+    methods = method_list(args.orientation)
     rows: list[dict[str, Any]] = []
     slug = config_slug(args)
 
@@ -259,7 +259,7 @@ def render(args: argparse.Namespace) -> dict[str, Any]:
             payload = trace_payload(
                 image,
                 threshold=threshold,
-                orientation_method=method,
+                orientation=method,
                 pre_blur_sigma_px=args.pre_blur_sigma,
             )
             payloads[method] = payload
@@ -303,7 +303,7 @@ def render(args: argparse.Namespace) -> dict[str, Any]:
         "description": "Local ChESS corner and local-axis inspection overlays.",
         "params": {
             "threshold": args.threshold,
-            "orientation_method": args.orientation_method,
+            "orientation": args.orientation,
             "pre_blur_sigma": args.pre_blur_sigma,
             "upscale": args.upscale,
             "variant_name": args.variant_name,
@@ -326,11 +326,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out-dir", type=Path, default=Path("preview/topo-corner-inspection"))
     parser.add_argument("--manifest-name", default="manifest.json")
     parser.add_argument("--variant-name", default=None)
-    # Since chess-corners 1.0 the ChESS threshold is a single absolute floor
-    # on the raw response; the relative mode is Radon-only.
+    # The ChESS threshold is an absolute floor on the raw response.
     parser.add_argument("--threshold", type=float, default=100.0)
     parser.add_argument(
-        "--orientation-method",
+        "--orientation",
         choices=["ring_fit", "disk_fit", "both"],
         default="both",
     )

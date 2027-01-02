@@ -11,10 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::PuzzlePoleSpec;
 use crate::detector::PuzzleBoardDecodeInfo;
-use calib_targets_core::{
-    Coord, DetectionQuality, GridAlignment, LabeledCorner, PositionCovariance, TargetDetection,
-    TargetKind,
-};
+use calib_targets_core::{Coord, GridAlignment, LabeledCorner, TargetDetection, TargetKind};
 
 /// One decoded corner on a PuzzlePole.
 #[non_exhaustive]
@@ -22,10 +19,6 @@ use calib_targets_core::{
 pub struct PuzzlePoleCorner {
     /// Sub-pixel position in the image.
     pub position: Point2<f32>,
-    /// Covariance of [`Self::position`] in px², carried from the corner
-    /// detector; `None` when it measured none. See [`PositionCovariance`].
-    #[serde(default)]
-    pub position_covariance: Option<PositionCovariance>,
     /// Decoded pole coordinate: `u` is the axial index along +Z, `v` the cyclic
     /// index around the circumference from the seam.
     ///
@@ -64,24 +57,12 @@ impl PuzzlePoleCorner {
     ) -> Self {
         Self {
             position,
-            position_covariance: None,
             grid: Coord::new(axial as i32, cyclic as i32),
             id: spec.corner_id(axial, cyclic),
             surface_position: spec.surface_position(axial, cyclic),
             object_position: spec.object_position(axial, cyclic),
             score,
         }
-    }
-
-    /// Set the covariance of [`Self::position`] (px²). Accepts a
-    /// [`PositionCovariance`] or an `Option` of one.
-    #[must_use]
-    pub fn with_position_covariance(
-        mut self,
-        position_covariance: impl Into<Option<PositionCovariance>>,
-    ) -> Self {
-        self.position_covariance = position_covariance.into();
-        self
     }
 
     /// Project onto the generic carrier every target in this workspace shares.
@@ -95,7 +76,6 @@ impl PuzzlePoleCorner {
     #[must_use]
     pub fn to_labeled(&self) -> LabeledCorner {
         LabeledCorner::new(self.position, self.score)
-            .with_position_covariance(self.position_covariance)
             .with_grid(self.grid)
             .with_id(self.id)
             .with_target_position(self.surface_position)
@@ -116,17 +96,10 @@ pub struct PuzzlePoleDetection {
     /// The pole the decode was run against. Carried because `grid` and `id`
     /// cannot be interpreted without it.
     pub spec: PuzzlePoleSpec,
-    /// How well [`Self::corners`] are localized: the covariance statistics
-    /// of [`DetectionQuality::from_covariances`]. The local leave-one-out
-    /// check presumes a planar target, so its fields stay unset on a pole.
-    /// [`noise_sigma`](DetectionQuality::noise_sigma) is set when the detector
-    /// ran the corner pass itself ([`PuzzlePoleDetector::detect`](crate::PuzzlePoleDetector::detect)).
-    #[serde(default)]
-    pub quality: DetectionQuality,
 }
 
 impl PuzzlePoleDetection {
-    /// Assemble a detection, measuring its [`quality`](Self::quality).
+    /// Assemble a detection.
     #[must_use]
     pub fn new(
         corners: Vec<PuzzlePoleCorner>,
@@ -134,10 +107,7 @@ impl PuzzlePoleDetection {
         decode: PuzzleBoardDecodeInfo,
         spec: PuzzlePoleSpec,
     ) -> Self {
-        let labeled: Vec<LabeledCorner> =
-            corners.iter().map(PuzzlePoleCorner::to_labeled).collect();
         Self {
-            quality: DetectionQuality::from_covariances(&labeled),
             corners,
             alignment,
             decode,

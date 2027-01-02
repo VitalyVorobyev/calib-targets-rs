@@ -28,7 +28,6 @@ pub mod blur;
 mod chess;
 mod corner;
 mod corner_map;
-mod covariance;
 mod grid_alignment;
 mod homography;
 mod image;
@@ -45,22 +44,16 @@ pub use image::{
     sample_bilinear, sample_bilinear_fast, sample_bilinear_u8, GrayImage, GrayImageView,
 };
 
-// Only the two `chess-corners` types the workspace's own public API
-// legitimately exposes are re-exported: `DetectorConfig` is the ChESS config
-// object a consumer constructs, `OrientationMethod` is the documented
-// orientation knob. Advanced ChESS tuning types are imported from the
-// `chess-corners` crate directly, where they belong — re-exporting the whole
-// upstream surface would freeze it into this crate's semver contract.
+// The corner detector's configuration and error, and nothing else of `chess-corners`:
+// re-exporting more would freeze it into this crate's semver contract.
 #[doc(hidden)]
-pub use chess::ChessConfigInput;
+pub use chess::{check_board_chess_config, ChessConfigInput};
 pub use chess::{
-    default_chess_config, DetectorConfig, ImageRefiner, OnRefinerReject, OrientationMethod,
+    default_chess_config, ChessConfigError, ChessError, DetectorConfig, ImageRefiner, OnReject,
+    OrientationMethod, SaddlePoint, SearchScale,
 };
-#[allow(deprecated, reason = "callers still get the warning")]
-pub use chess::{NoiseLevel, Uncertainty};
 pub use corner::{AxisEstimate, LabeledCorner, TargetDetection, TargetKind};
 pub use corner_map::{complete_cell_corners, corner_map_bounds, CornerMap};
-pub use covariance::PositionCovariance;
 pub use grid_alignment::{
     cell_rect_corners_at, cell_to_corner_alignment, GridAlignment, GridTransform,
     GRID_TRANSFORMS_C4, GRID_TRANSFORMS_D4,

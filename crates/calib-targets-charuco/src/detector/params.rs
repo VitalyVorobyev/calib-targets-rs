@@ -1,7 +1,6 @@
 use crate::board::CharucoBoardSpec;
 use calib_targets_chessboard::ChessboardParams;
 use calib_targets_core::{default_chess_config, ChessConfigInput, DetectorConfig};
-use chess_corners::DetectionStrategy;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
@@ -13,17 +12,13 @@ use std::borrow::Cow;
 pub struct CharucoParams {
     /// ChESS corner front-end configuration for the main detection pass.
     ///
-    /// Defaults to [`default_chess_config`]. Override it to run the corner
-    /// pass coarse-to-fine (`MultiscaleConfig::Pyramid`) on large frames, or
-    /// to pre-upscale low-resolution board crops (`UpscaleConfig::Fixed`)
-    /// whose corners would otherwise fall inside the ChESS ring margin —
-    /// the common failure mode on small ChArUco cutouts. Corner positions are
-    /// always reported in input-image pixels regardless; an upscaled pass
-    /// reports a position covariance only with an image refiner (interpolated
-    /// pixels carry correlated noise).
+    /// Defaults to [`default_chess_config`]. Set its
+    /// [`scale`](DetectorConfig::scale) to detect on an enlarged copy when the
+    /// squares are small, or on a reduced one to save time on large frames;
+    /// corner positions are always in input-image pixels.
     ///
     /// This is the *main* detection pass; the local re-detection of individual
-    /// suspicious corners runs on separate, internal fixed defaults.
+    /// suspicious corners runs at full resolution with the same refiner.
     ///
     /// Every whole-image entry point runs this front-end over the input image
     /// to produce the corner cloud:
@@ -31,7 +26,7 @@ pub struct CharucoParams {
     /// [`CharucoDetector::detect_corners`](crate::CharucoDetector::detect_corners),
     /// and the facade's `detect_charuco` / `detect_charuco_best`. The
     /// `*_with_corners` entry points consume an already-detected
-    /// `&[ChessCorner]` and never read this field.
+    /// `&[ChessCorner]` and use only the refiner.
     #[serde(
         default = "default_chess_config",
         deserialize_with = "ChessConfigInput::deserialize_config"
@@ -236,43 +231,18 @@ fn default_cell_weight_border_threshold() -> f32 {
 /// Build the ChESS config used for local re-detection inside a small ROI,
 /// from the front end's config `front_end`.
 ///
-/// Re-detection localizes exactly like the front end: the same ChESS ring and
-/// center-of-mass settings and the same image refiner. Every corner of a
-/// detection then comes from the one localizer the caller chose, whether the
-/// front end found it or re-detection replaced it. A Radon front
-/// end keeps the ChESS kernel here (Radon's threshold is a per-frame fraction
-/// with no meaning in a small window) but still shares its image refiner.
+/// Re-detection localizes exactly like the front end, with the same image
+/// refiner: every corner of a detection then comes from the one localizer the
+/// caller chose, whether the front end found it or re-detection replaced it.
 ///
-/// Only the detection gates differ from the front end: a lower threshold and
-/// looser cluster requirement, because we already know approximately where the
-/// true corner should be. `threshold = 0.0` keeps every strictly-positive
-/// response. Orientation is skipped
-/// ([`without_orientation`](DetectorConfig::without_orientation)): the
-/// re-detection consumes only the corner position, so the per-corner axis fit
-/// would be wasted work.
-///
-/// The uncertainty tier is left at the upstream default: the re-detection
-/// engine sets it per frame. A re-detected corner replaces a rejected one in
-/// the output, so it carries a covariance exactly when the front-end corners
-/// do, computed at the front end's noise level (`NoiseLevel::Known`) — an
-/// estimate here would run over the *whole* image on every ROI call.
+/// The threshold is `0`, because we already know approximately where the corner
+/// should be, and the axes are not fitted, because nobody reads them here. It
+/// always runs at full resolution.
 pub(crate) fn redetect_params(front_end: &DetectorConfig) -> DetectorConfig {
-    #[allow(deprecated, reason = "2, as in chess-corners 3.0, changes results")]
-    let mut cfg = DetectorConfig::chess()
+    let mut cfg = default_chess_config()
         .with_threshold(0.0)
-        .with_detection(|d| d.min_cluster_size = 1)
         .without_orientation();
-    if let DetectionStrategy::Chess(chess) = front_end.strategy {
-        cfg.strategy = DetectionStrategy::Chess(chess);
-    }
     cfg.refiner = front_end.refiner;
-    if cfg.validate().is_err() {
-        // A localizer the detector refuses never produced a corner: these ones
-        // came from the caller, and the workspace default re-detects them.
-        let default = default_chess_config();
-        cfg.strategy = default.strategy;
-        cfg.refiner = default.refiner;
-    }
     cfg
 }
 
@@ -390,68 +360,32 @@ impl CharucoParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn redetect_params_relax_the_gates_of_the_default_front_end() {
-        let cfg = redetect_params(&default_chess_config());
-        // Absolute floor of 0.0 — the paper contract, and what this path has
-        // always effectively run at.
-        assert_eq!(cfg.threshold, 0.0);
-        #[allow(deprecated, reason = "the looser gate `redetect_params` sets")]
-        let min_cluster_size = cfg.detection.min_cluster_size;
-        assert_eq!(min_cluster_size, 1);
-        // Orientation is skipped: the re-detection uses only the position,
-        // so the per-corner axis fit would be wasted cost.
-        assert!(cfg.orientation_method.is_none());
-        assert!(
-            matches!(cfg.strategy, DetectionStrategy::Chess(_)),
-            "expected the ChESS strategy, got {:?}",
-            cfg.strategy,
-        );
-        // Re-detection places corners like the default front end.
-        assert_eq!(cfg.refiner, default_chess_config().refiner);
-    }
+    use calib_targets_core::{SaddlePoint, SearchScale};
 
     #[test]
     fn redetect_params_localize_like_the_front_end() {
         for front_end in [
+            default_chess_config(),
             default_chess_config().without_refiner(),
-            default_chess_config()
-                .with_chess(|c| c.on_refiner_reject = chess_corners::OnRefinerReject::Drop),
+            // `OnReject::Drop`.
+            default_chess_config().with_refiner(SaddlePoint::new(3)),
+            default_chess_config().with_scale(SearchScale::Double),
         ] {
             let cfg = redetect_params(&front_end);
             assert_eq!(cfg.refiner, front_end.refiner);
-            assert_eq!(cfg.strategy, front_end.strategy);
-            // The gates are still the re-detection's own.
             assert_eq!(cfg.threshold, 0.0);
-            assert!(cfg.orientation_method.is_none());
+            assert_eq!(cfg.scale, SearchScale::Full);
+            assert!(cfg.orientation.is_none());
         }
     }
 
     #[test]
-    #[allow(deprecated, reason = "the one setting that can be invalid")]
-    fn redetect_params_fall_back_when_the_localizer_is_invalid() {
-        let mut saddle = chess_corners::SaddlePointConfig::default();
-        saddle.radius = 0;
-        for front_end in [
-            default_chess_config().with_refiner(chess_corners::ImageRefiner::SaddlePoint(saddle)),
-            default_chess_config().with_chess(|c| c.center_of_mass.radius = -1),
-        ] {
-            assert!(front_end.validate().is_err());
-            assert_eq!(
-                redetect_params(&front_end),
-                redetect_params(&default_chess_config())
-            );
-        }
-    }
-
-    #[test]
-    fn a_partial_chess_config_sets_no_image_refiner() {
+    fn omitted_chess_keys_have_the_default_value() {
         let board = CharucoBoardSpec::new(5, 7, 20.0, 0.75, builtin_dict());
         let mut value = serde_json::to_value(CharucoParams::for_board(board)).unwrap();
-        value["chess"] = serde_json::json!({"threshold": 15.0});
+        value["chess"] = serde_json::json!({"threshold": 20.0});
         let params: CharucoParams = serde_json::from_value(value.clone()).unwrap();
-        assert_eq!(params.chess, DetectorConfig::chess().with_threshold(15.0));
+        assert_eq!(params.chess, default_chess_config().with_threshold(20.0));
 
         value.as_object_mut().unwrap().remove("chess");
         let params: CharucoParams = serde_json::from_value(value).unwrap();

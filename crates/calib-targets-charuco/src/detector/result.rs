@@ -1,7 +1,6 @@
 use calib_targets_aruco::MarkerDetection;
 use calib_targets_core::{
-    Coord, DetectionQuality, GridAlignment, LabeledCorner, PositionCovariance, TargetDetection,
-    TargetKind,
+    Coord, DetectionQuality, GridAlignment, LabeledCorner, TargetDetection, TargetKind,
 };
 use nalgebra::Point2;
 use serde::{Deserialize, Serialize};
@@ -12,10 +11,6 @@ use serde::{Deserialize, Serialize};
 pub struct CharucoCorner {
     /// Sub-pixel image position.
     pub position: Point2<f32>,
-    /// Covariance of [`Self::position`] in px², carried from the corner
-    /// detector; `None` when it measured none. See [`PositionCovariance`].
-    #[serde(default)]
-    pub position_covariance: Option<PositionCovariance>,
     /// ChArUco board corner coordinate.
     ///
     /// `u` runs along grid `i` (rightward), `v` along grid `j` (downward).
@@ -39,7 +34,6 @@ impl CharucoCorner {
     ) -> Self {
         Self {
             position,
-            position_covariance: None,
             grid,
             id,
             target_position,
@@ -47,21 +41,9 @@ impl CharucoCorner {
         }
     }
 
-    /// Set the covariance of [`Self::position`] (px²). Accepts a
-    /// [`PositionCovariance`] or an `Option` of one.
-    #[must_use]
-    pub fn with_position_covariance(
-        mut self,
-        position_covariance: impl Into<Option<PositionCovariance>>,
-    ) -> Self {
-        self.position_covariance = position_covariance.into();
-        self
-    }
-
     pub(crate) fn from_labeled(corner: LabeledCorner) -> Option<Self> {
         Some(Self {
             position: corner.position,
-            position_covariance: corner.position_covariance,
             grid: corner.grid?,
             id: corner.id?,
             target_position: corner.target_position?,
@@ -72,7 +54,6 @@ impl CharucoCorner {
     /// Convert this typed corner to the shared carrier used by diagnostics and bindings.
     pub fn to_labeled(&self) -> LabeledCorner {
         LabeledCorner::new(self.position, self.score)
-            .with_position_covariance(self.position_covariance)
             .with_grid(self.grid)
             .with_id(self.id)
             .with_target_position(self.target_position)
@@ -92,10 +73,8 @@ pub struct CharucoDetection {
     pub markers: Vec<MarkerDetection>,
     /// Alignment from the rectified grid coordinate system into board coordinates.
     pub alignment: GridAlignment,
-    /// How well [`Self::corners`] are localized, measured on the delivered
-    /// corners (after re-detection and merging). See [`DetectionQuality`].
-    /// [`noise_sigma`](DetectionQuality::noise_sigma) is set when the detector
-    /// ran the corner pass itself ([`CharucoDetector::detect`](crate::CharucoDetector::detect)).
+    /// How well [`Self::corners`] agree with their grid neighbours, measured
+    /// after re-detection and merging.
     #[serde(default)]
     pub quality: DetectionQuality,
 }

@@ -1,12 +1,7 @@
 // The worker that owns the WASM module. Detection and rendering block for as long as the image
 // takes, so they run here and the page stays responsive; cancelling a run terminates the worker.
 
-import type {
-  ChessConfig,
-  GeneratedTargetBundle,
-  PrintableTargetSpec,
-  ScreenTargetMetadata,
-} from "@vitavision/calib-targets";
+import type { GeneratedTargetBundle, PrintableTargetSpec, ScreenTargetMetadata } from "@vitavision/calib-targets";
 
 import type {
   DetectOutcome,
@@ -51,18 +46,6 @@ function prepare({ key, rgba, width, height }: WorkerMethods["prepare"]["args"][
   return null;
 }
 
-/**
- * A sweep preset carries its own ChESS front-end per config (a sweep may mix them), so the
- * user's ChESS form cannot replace it. What does not change which corners are found, the
- * uncertainty settings, still follows the form.
- */
-function withUncertainty<T extends { chess: ChessConfig }>(configs: T[], chess: ChessConfig): T[] {
-  return configs.map((config) => ({
-    ...config,
-    chess: { ...config.chess, uncertainty: chess.uncertainty },
-  }));
-}
-
 /** A detector call whose thrown message (bad parameters) is shown as a note; a miss is `null`. */
 function attempt<T>(run: () => T): { value: T | null; note?: string } {
   try {
@@ -89,7 +72,7 @@ function runDetector(request: DetectRequest, { width: w, height: h, gray }: Gray
       const { params } = request;
       const { value, note } = attempt(() => {
         if (!sweep) return wasm.detectCharuco(w, h, gray, chess, params);
-        const configs = withUncertainty(wasm.charucoSweep(params.board), chess);
+        const configs = wasm.charucoSweep(params.board);
         return wasm.detectCharucoBest(w, h, gray, configs);
       });
       return { kind: "charuco", detection: value, ...noted(note) };
@@ -97,7 +80,7 @@ function runDetector(request: DetectRequest, { width: w, height: h, gray }: Gray
     case "markerboard": {
       const { params } = request;
       if (sweep) {
-        const configs = withUncertainty(wasm.markerBoardSweep(params.board), chess);
+        const configs = wasm.markerBoardSweep(params.board);
         return { kind: "markerboard", detection: wasm.detectMarkerBoardBest(w, h, gray, configs), diagnostics: null };
       }
       const out = wasm.diagnoseMarkerBoard(w, h, gray, chess, params);
@@ -107,7 +90,7 @@ function runDetector(request: DetectRequest, { width: w, height: h, gray }: Gray
       const { params } = request;
       if (sweep) {
         const { value, note } = attempt(() =>
-          wasm.detectPuzzleBoardBest(w, h, gray, withUncertainty(wasm.puzzleboardSweep(params.board), chess)),
+          wasm.detectPuzzleBoardBest(w, h, gray, wasm.puzzleboardSweep(params.board)),
         );
         return { kind: "puzzleboard", detection: value, diagnostics: null, ...noted(note) };
       }

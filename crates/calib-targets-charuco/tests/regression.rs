@@ -23,7 +23,7 @@ fn load_gray(path: &Path) -> image::GrayImage {
 /// Run the shared ChESS front-end with the workspace default, the config real
 /// callers get.
 fn detect_corners(img: &image::GrayImage) -> Vec<TargetCorner> {
-    calib_targets_chessboard::detect_corners(&gray_view(img), &default_chess_config())
+    calib_targets_chessboard::detect_corners(&gray_view(img), &default_chess_config()).unwrap()
 }
 
 fn gray_view(img: &image::GrayImage) -> GrayImageView<'_> {

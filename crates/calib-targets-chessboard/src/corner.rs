@@ -9,7 +9,7 @@
 //! through it, so there is exactly one place where ChESS output becomes a
 //! corner cloud.
 
-use calib_targets_core::{AxisEstimate, DetectorConfig, GrayImageView, PositionCovariance};
+use calib_targets_core::{AxisEstimate, ChessError, DetectorConfig, GrayImageView};
 use chess_corners::Detector as ChessDetector;
 use nalgebra::Point2;
 use serde::{Deserialize, Serialize};
@@ -17,79 +17,35 @@ use serde::{Deserialize, Serialize};
 /// Run the ChESS corner front-end over `image` and adapt the result into
 /// [`ChessCorner`]s.
 ///
-/// Operates on the image as supplied — no pre-blur, no upscale beyond what
-/// `cfg` itself requests. Corner positions are returned in the input image
-/// frame, each with its [`position_covariance`](ChessCorner::position_covariance)
-/// when `cfg` asks for one (`Uncertainty::Propagated`; the default is `Off`).
+/// Operates on the image as supplied — no pre-blur, and no change of scale
+/// beyond what `cfg` itself requests. Corner positions are returned in the input
+/// image frame.
 ///
-/// Returns an empty vector rather than an error in both failure modes: when
-/// `cfg` is one `chess_corners::Detector::new` rejects, and when the corner
-/// pass itself fails (e.g. a buffer whose length disagrees with
-/// `width * height`). "No corners" is the correct downstream input in either
-/// case — every detector treats an empty cloud as "no board here" — so the
-/// front-end has no error channel of its own.
-pub fn detect_corners(image: &GrayImageView<'_>, cfg: &DetectorConfig) -> Vec<ChessCorner> {
-    detect_corner_frame(image, cfg).corners
-}
-
-/// [`detect_corners`] plus the noise level the frame's covariances were
-/// computed with.
+/// An image without corners gives an empty vector.
 ///
-/// Workspace-internal: the composite detectors report the noise level in their
-/// [`DetectionQuality`](calib_targets_core::DetectionQuality) and reuse it for
-/// the corners they re-detect themselves, so each frame is estimated once. Not
-/// part of the semver contract.
-#[doc(hidden)]
-pub fn detect_corner_frame(image: &GrayImageView<'_>, cfg: &DetectorConfig) -> CornerFrame {
-    let Ok(mut detector) = ChessDetector::new(*cfg) else {
-        return CornerFrame {
-            corners: Vec::new(),
-            noise_sigma: None,
-        };
-    };
-    let corners = detector
-        .detect_u8(image.data, image.width as u32, image.height as u32)
-        .unwrap_or_default()
-        .iter()
-        .map(adapt_chess_corner)
-        .collect();
-    CornerFrame {
-        corners,
-        #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-        noise_sigma: detector.last_noise_sigma(),
-    }
-}
-
-/// One frame's corner cloud together with the noise level its covariances
-/// were computed with. Returned by [`detect_corner_frame`].
+/// # Errors
 ///
-/// Workspace-internal; not part of the semver contract.
-#[doc(hidden)]
-#[non_exhaustive]
-#[derive(Clone, Debug)]
-pub struct CornerFrame {
-    /// The adapted corner cloud, exactly as [`detect_corners`] returns it.
-    pub corners: Vec<ChessCorner>,
-    /// The image noise σ (gray levels) the corners' position covariances were
-    /// computed with: the supplied `NoiseLevel::Known` value or the per-image
-    /// estimate. `None` when no corner carries a covariance — the config's
-    /// uncertainty tier is `Off` (the default), an upscale stage is active
-    /// without an image refiner, or the estimate declined.
-    pub noise_sigma: Option<f32>,
+/// When `cfg` is invalid ([`DetectorConfig::validate`]), the image buffer does
+/// not hold `width * height` bytes, or the search needs more memory than the
+/// platform can address.
+pub fn detect_corners(
+    image: &GrayImageView<'_>,
+    cfg: &DetectorConfig,
+) -> Result<Vec<ChessCorner>, ChessError> {
+    let corners =
+        ChessDetector::new(*cfg)?.detect_u8(image.data, image.width as u32, image.height as u32)?;
+    Ok(corners.iter().map(adapt_chess_corner).collect())
 }
 
 /// Adapt one upstream [`chess_corners::CornerDescriptor`] into a
 /// [`ChessCorner`].
 fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
     // `CornerDescriptor::axes` is `None` when the upstream orientation fit was
-    // skipped (`DetectorConfig::without_orientation`). Every detection entry
-    // point in this workspace leaves orientation enabled, so this is the
-    // defensive branch rather than the common one — but it must not fabricate
-    // a confident axis. `AxisEstimate::default()` is the workspace's existing
+    // skipped (`DetectorConfig::without_orientation`). The board detectors refuse
+    // such a config; a caller who only wants positions may use it. Do not
+    // fabricate a confident axis: `AxisEstimate::default()` is the workspace's
     // no-information sentinel (`fit_std_error = π`), which every axis-aware stage
-    // already treats as "skip this corner", so an orientation-free descriptor
-    // degrades to a bare position instead of poisoning the grid with a
-    // zero-error axis at angle 0.
+    // treats as "skip this corner".
     let axes = c.axes.map_or_else(
         || [AxisEstimate::default(); 2],
         |axes| {
@@ -105,9 +61,7 @@ fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
             ]
         },
     );
-    #[allow(deprecated, reason = "the covariance, until chess-corners 3.0")]
-    let covariance = c.position_covariance.map(PositionCovariance::from);
-    ChessCorner::new(Point2::new(c.x, c.y), axes, c.response).with_position_covariance(covariance)
+    ChessCorner::new(Point2::new(c.x, c.y), axes, c.response)
 }
 
 /// Canonical 2D corner consumed by the chessboard detector.
@@ -119,9 +73,7 @@ fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
 /// Carries the per-corner data the pipeline needs to admit or reject the
 /// corner during clustering, seed selection, grow, and post-grow validation:
 /// pixel position, the two local grid-axis directions with the per-axis
-/// fit-quality score, and the ChESS detector's response (`strength`) — plus the
-/// position's covariance, which the detectors do not read but carry onto the
-/// labelled corners they return.
+/// fit-quality score, and the ChESS detector's response (`strength`).
 ///
 /// Callers running the ChESS front-end go through [`detect_corners`], which
 /// adapts `chess_corners::CornerDescriptor` into this type; callers handing the
@@ -143,13 +95,6 @@ fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
 pub struct ChessCorner {
     /// Corner position in pixel coordinates.
     pub position: Point2<f32>,
-    /// Covariance of [`Self::position`] in px², as `chess-corners` reported it.
-    /// `None` when the uncertainty tier is off (the default), an upscale stage
-    /// is active without an image refiner, or the frame's noise level is
-    /// unknown (the estimate declined — supply it with `NoiseLevel::Known`);
-    /// see [`PositionCovariance`].
-    #[serde(default)]
-    pub position_covariance: Option<PositionCovariance>,
     /// Two local grid-axis directions, each with the standard error of its
     /// fit (a fit-quality score in radians).
     /// Default-constructed axes carry `fit_std_error = π` ("no information") and
@@ -167,27 +112,12 @@ impl ChessCorner {
     /// This is the constructor a custom corner-cloud upstream uses;
     /// [`detect_corners`]' adapter for `chess_corners::CornerDescriptor` also
     /// routes through it.
-    ///
-    /// The covariance starts unset; attach it with
-    /// [`Self::with_position_covariance`].
     pub fn new(position: Point2<f32>, axes: [AxisEstimate; 2], strength: f32) -> Self {
         Self {
             position,
-            position_covariance: None,
             axes,
             strength,
         }
-    }
-
-    /// Set the covariance of [`Self::position`] (px²). Accepts a
-    /// [`PositionCovariance`] or an `Option` of one.
-    #[must_use]
-    pub fn with_position_covariance(
-        mut self,
-        position_covariance: impl Into<Option<PositionCovariance>>,
-    ) -> Self {
-        self.position_covariance = position_covariance.into();
-        self
     }
 
     /// Construct a [`ChessCorner`] from a position. All other fields default
@@ -290,9 +220,6 @@ pub struct CornerAug {
     pub input_index: usize,
     /// Pixel position (copied from `ChessCorner.position` at construction).
     pub position: Point2<f32>,
-    /// Position covariance (copied from `ChessCorner.position_covariance`).
-    /// Carried, never read, by the pipeline: it lands on the output corner.
-    pub position_covariance: Option<PositionCovariance>,
     /// Both grid axes with per-axis uncertainty.
     pub axes: [AxisEstimate; 2],
     /// ChESS strength (copied at construction).
@@ -310,7 +237,6 @@ impl CornerAug {
         Self {
             input_index,
             position: c.position,
-            position_covariance: c.position_covariance,
             axes: c.axes,
             strength: c.strength,
             stage: CornerStage::Raw,
@@ -327,5 +253,21 @@ mod tests {
     fn cluster_label_slot_invariants() {
         assert_eq!(ClusterLabel::Canonical.as_u8(), 0);
         assert_eq!(ClusterLabel::Swapped.as_u8(), 1);
+    }
+
+    #[test]
+    fn an_invalid_config_or_buffer_is_an_error() {
+        let config = calib_targets_core::default_chess_config();
+        let image = |data| GrayImageView {
+            width: 32,
+            height: 32,
+            data,
+        };
+        let pixels = [0u8; 32 * 32];
+        assert_eq!(detect_corners(&image(&pixels), &config).unwrap().len(), 0);
+        let err = detect_corners(&image(&pixels), &config.with_threshold(-1.0)).unwrap_err();
+        assert!(matches!(err, ChessError::InvalidThreshold(_)), "{err}");
+        let err = detect_corners(&image(&pixels[1..]), &config).unwrap_err();
+        assert!(matches!(err, ChessError::DimensionMismatch { .. }), "{err}");
     }
 }

@@ -36,12 +36,11 @@ one type fits all families:
 
 ```rust,ignore
 pub struct LabeledCorner {
-    pub position:            Point2<f32>,
-    pub position_covariance: Option<PositionCovariance>, // { xx, xy, yy }, px²
-    pub grid:                Option<Coord>,              // { u, v }
-    pub id:                  Option<u32>,
-    pub target_position:     Option<Point2<f32>>,
-    pub score:               f32,
+    pub position:        Point2<f32>,
+    pub grid:            Option<Coord>, // { u, v }
+    pub id:              Option<u32>,
+    pub target_position: Option<Point2<f32>>,
+    pub score:           f32,
 }
 ```
 
@@ -64,48 +63,11 @@ Pixel coordinates of the detected corner in the input image.
   pixel columns 15 and 16 is at `x = 15.5` (see [Conventions](conventions.md)).
 - Sub-pixel accuracy; values are not rounded to integer pixels.
 
-### `position_covariance`
-
-Covariance of `position` in px², in the frame of the image the corner detector
-ran on: the symmetric matrix `[[xx, xy], [xy, yy]]` that the corner detector
-reports for the refined position — image noise propagated through the
-localizer plus the localizer's own systematic error
-([chess-corners, Part VIII: Uncertainty](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-08-uncertainty.html)).
-Every typed corner has the field; it is filled only when the ChESS config
-asks for it (`uncertainty: Propagated`, off by default and deprecated — see
-[Corner uncertainty](uncertainty.md)). `sigma_max_px()` gives a single
-"worst-direction" σ in px;
-in Rust, `PositionCovariance::mahalanobis_sq` gates a residual against it
-(elsewhere, compute `dᵀ Σ⁻¹ d` from `xx`, `xy`, `yy`).
-
-It is `None` (`null` in JSON / Python / JS, `has_position_covariance == 0` in
-C) when no covariance was measured:
-
-| Cause | What to do |
-|---|---|
-| `uncertainty` is `Off` in the ChESS config (the default) | Select `Uncertainty::Propagated`. |
-| `upscale` is active without an image refiner | The center of mass reads interpolated pixels, whose noise is correlated, so none is reported. The saddle-point refiner fits the input image and reports one. |
-| The frame's noise estimate declined (typical of JPEG input) | Supply the noise level (`NoiseLevel::Known`), measured on your camera's images. |
-| A saddle-point refinement did not converge for that corner | Give the corner a low weight or leave it out. |
-
-A covariance is only as good as its white-noise assumption. If *you* resample
-or blur the image before detection (resizing it, or `calib_targets::preprocess`),
-neighbouring pixels share noise and the reported covariance is too small; it is
-also in the resampled image's pixels, not the original's. Prefer the detector's
-own `upscale`, which never reports a wrong one.
-
-Positions are identical whether or not the covariance is computed.
-
 **ChArUco re-measured corners.** A ChArUco corner whose position disagrees with
 the one its markers predict is re-measured near the prediction, with the same
 localizer as the rest of the corners (the configured `chess` refiner). The
 re-measurement is kept only if it agrees with the prediction, under the same
-threshold that flagged the corner; otherwise the corner is dropped. Its
-`position` and `position_covariance` are that re-measurement's.
-
-Every detection result also has a `quality` field summarising the delivered
-corners' covariances and how well they describe the corners' local scatter;
-see [Corner uncertainty & detection quality](uncertainty.md).
+threshold that flagged the corner; otherwise the corner is dropped.
 
 ### `grid` — `(u, v)`
 

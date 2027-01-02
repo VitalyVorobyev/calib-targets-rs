@@ -24,8 +24,7 @@ export const INITIAL_STATE: AppState = {
   imageStatus: { status: "idle" },
   rev: 0,
   run: { status: "idle" },
-  layers: { overlay: true, edges: true, labels: true, markers: true, circles: true, bits: true, ellipses: false },
-  ellipseScale: 50,
+  layers: { overlay: true, edges: true, labels: true, markers: true, circles: true, bits: true },
   selectedId: null,
   gen: {
     medium: "print",
@@ -118,8 +117,6 @@ export function reducer(state: AppState, action: Action): AppState {
       return state.run.status === "running" ? { ...state, run: { status: "idle" } } : state;
     case "setLayer":
       return { ...state, layers: { ...state.layers, [action.layer]: action.visible } };
-    case "setEllipseScale":
-      return { ...state, ellipseScale: action.scale };
     case "select":
       return { ...state, selectedId: action.id };
     case "setGenerate":

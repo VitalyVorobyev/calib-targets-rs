@@ -85,7 +85,7 @@ fn is_charuco_small(base: &str) -> bool {
 }
 
 /// The graph-build algorithm slug carried in a `config_id`
-/// (`engine.algorithm.orientation_method`); falls back to the whole id when it
+/// (`engine.algorithm.orientation`); falls back to the whole id when it
 /// isn't in that shape.
 fn algorithm_token(config_id: &str) -> &str {
     config_id.split('.').nth(1).unwrap_or(config_id)

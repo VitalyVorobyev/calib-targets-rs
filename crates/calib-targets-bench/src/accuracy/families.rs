@@ -24,7 +24,7 @@ use calib_targets::printable::{
 use calib_targets::puzzleboard::{
     PuzzleBoardDetection, PuzzleBoardDetector, PuzzleBoardParams, PuzzleBoardSpec,
 };
-use calib_targets::{Coord, DetectionQuality, PositionCovariance};
+use calib_targets::{Coord, DetectionQuality};
 use nalgebra::Point2;
 use serde::{Deserialize, Serialize};
 
@@ -88,8 +88,6 @@ pub struct GtCorner {
 pub struct Delivered {
     /// Reported image position (pixel centres at integers).
     pub position: Point2<f32>,
-    /// Reported position covariance.
-    pub covariance: Option<PositionCovariance>,
     /// Reported grid label.
     pub grid: Coord,
     /// The board position the detector claims for the corner (mm), when it
@@ -371,7 +369,6 @@ fn run_from_chessboard(d: ChessboardDetection) -> FamilyRun {
             .iter()
             .map(|c| Delivered {
                 position: c.position,
-                covariance: c.position_covariance,
                 grid: c.grid,
                 claim_mm: None,
                 id_consistent: true,
@@ -390,7 +387,6 @@ fn run_from_charuco(d: CharucoDetection, detector: &CharucoDetector) -> FamilyRu
             .iter()
             .map(|c| Delivered {
                 position: c.position,
-                covariance: c.position_covariance,
                 grid: c.grid,
                 claim_mm: Some(c.target_position),
                 id_consistent: board
@@ -416,7 +412,6 @@ fn run_from_puzzleboard(d: PuzzleBoardDetection) -> FamilyRun {
                 );
                 Delivered {
                     position: c.position,
-                    covariance: c.position_covariance,
                     grid: c.grid,
                     claim_mm: Some(c.target_position),
                     id_consistent: (from_id - c.target_position).norm() < 1e-3,
@@ -435,7 +430,6 @@ fn run_from_marker_board(d: MarkerBoardDetection) -> FamilyRun {
             .iter()
             .map(|c| Delivered {
                 position: c.position,
-                covariance: c.position_covariance,
                 grid: c.grid,
                 claim_mm: c.target_position,
                 id_consistent: true,

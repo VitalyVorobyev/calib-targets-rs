@@ -178,7 +178,6 @@ def test_refine_chessboard_corners_and_option_validation() -> None:
     refined, ref = ct.refine_chessboard_corners(img, det)
     assert isinstance(refined, ct.ChessboardDetectionResult)
     assert any("Ok" in entry for entry in ref["corners"])
-    assert any(c.position_covariance is not None for c in refined.corners)
 
     with pytest.raises(ValueError):
         ct.refine_chessboard_corners(img, det, options={"fit": {"radiometric": "bad"}})

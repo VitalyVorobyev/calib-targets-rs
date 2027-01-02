@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Badge, Button, Empty, ProgressBar, Select, Table, cn, type Column, type Tone } from "@vitavision/ui";
 import { api, encodeLabel } from "../api/client";
-import type { DatasetReq, EngineReq, OrientationMethodReq, PerImageReport, RunRecord } from "../api/types";
+import type { DatasetReq, EngineReq, OrientationMethod, PerImageReport, RunRecord } from "../api/types";
 import { eyebrow, textLink } from "../theme/classes";
 
 type SortKey = "image" | "status" | "corners" | "ms" | "flag";
@@ -18,7 +18,7 @@ const KIND_TARGETS = ["all", "public", "private"];
 export function RunsView() {
   const [target, setTarget] = useState<string>("public");
   const [engine, setEngine] = useState<EngineReq>("pipeline");
-  const [method, setMethod] = useState<OrientationMethodReq>("ring_fit");
+  const [method, setMethod] = useState<OrientationMethod>("ring_fit");
   const [selected, setSelected] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({
     key: "image",
@@ -55,7 +55,7 @@ export function RunsView() {
       return api.startRun({
         ...(isKind ? { dataset: target as DatasetReq } : { group: target }),
         engine,
-        orientation_method: method,
+        orientation: method,
       });
     },
     onSuccess: (d) => {
@@ -74,7 +74,7 @@ export function RunsView() {
           label="Axis fit"
           value={method}
           options={["ring_fit", "disk_fit"]}
-          onChange={(v) => setMethod(v as OrientationMethodReq)}
+          onChange={(v) => setMethod(v as OrientationMethod)}
         />
         <Button variant="primary" disabled={active != null || start.isPending} onClick={() => start.mutate()}>
           {active ? "running…" : "Launch run"}

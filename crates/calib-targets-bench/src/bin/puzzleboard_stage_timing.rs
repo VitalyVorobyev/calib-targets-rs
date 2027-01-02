@@ -202,7 +202,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Corner detection is detector *input*: run it once, outside the timed
     // region, so the repeats measure only `detect`.
-    let corners = detect_corners(&view, &default_chess_config());
+    let corners = detect_corners(&view, &default_chess_config())?;
 
     let (result, diagnostics) = detector.diagnose_with_corners(&view, &corners);
     let labelled_corners = match &result {

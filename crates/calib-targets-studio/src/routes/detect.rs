@@ -4,7 +4,7 @@
 use axum::extract::State;
 use axum::Json;
 use calib_targets::chessboard::ChessboardParams;
-use calib_targets::detect::OrientationMethod;
+use calib_targets::detect::{default_chess_config, OrientationMethod};
 use calib_targets_bench::baseline::{Baseline, BaselineCorner, BaselineImage};
 use calib_targets_bench::config::merge_detector_params;
 use calib_targets_bench::diff::BaselineDiff;
@@ -32,26 +32,6 @@ impl From<EngineReq> for Engine {
         match v {
             EngineReq::Pipeline => Engine::Pipeline,
             EngineReq::Grid => Engine::Grid,
-        }
-    }
-}
-
-/// ChESS axis-fit method selector (wire form of [`OrientationMethod`]).
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum OrientationMethodReq {
-    /// Upstream ring-sample fit (default).
-    #[default]
-    RingFit,
-    /// Disk-sector fit (more accurate, slower).
-    DiskFit,
-}
-
-impl From<OrientationMethodReq> for OrientationMethod {
-    fn from(v: OrientationMethodReq) -> Self {
-        match v {
-            OrientationMethodReq::RingFit => OrientationMethod::RingFit,
-            OrientationMethodReq::DiskFit => OrientationMethod::DiskFit,
         }
     }
 }
@@ -129,7 +109,7 @@ pub struct DetectRequest {
     /// charuco / puzzleboard facade entry points use the default corner
     /// detector configuration.
     #[serde(default)]
-    pub orientation_method: OrientationMethodReq,
+    pub orientation: OrientationMethod,
     /// Whether to diff the detection against the pinned baseline
     /// (chessboard only; other families have no baselines).
     #[serde(default = "default_true")]
@@ -248,7 +228,7 @@ async fn detect_chessboard_family(
 ) -> Result<Json<DetectResponse>, ApiError> {
     let engine = Engine::from(req.engine);
     let params = effective_params(&req.params, engine)?;
-    let chess_cfg = super::studio_chess_config(req.orientation_method.into());
+    let chess_cfg = default_chess_config().with_orientation(req.orientation);
 
     let outcome = tokio::task::spawn_blocking(move || {
         let img = load_entry_image(&abs)?;

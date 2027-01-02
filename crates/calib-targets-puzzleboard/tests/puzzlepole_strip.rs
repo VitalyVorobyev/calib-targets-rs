@@ -11,8 +11,7 @@
 //! strip repeats at its two ends really are the same rows of the code, so the
 //! decoder reads them as master rows exactly one period apart.
 
-use calib_targets::detect::default_chess_config;
-use calib_targets_chessboard::ChessCorner as TargetCorner;
+use calib_targets::detect::{default_chess_config, detect_corners, gray_view};
 use calib_targets_core::GrayImageView;
 use calib_targets_print::{
     render_target_bundle, PageSize, PrintableTargetDocument, PuzzlePoleTargetSpec, TargetSpec,
@@ -20,32 +19,9 @@ use calib_targets_print::{
 use calib_targets_puzzleboard::{
     PuzzleBoardDetector, PuzzleBoardParams, PuzzleBoardSpec, PuzzlePolePeriod, SUPPORTED_PERIODS,
 };
-use chess_corners::{CornerDescriptor, Detector as ChessDetector};
-use nalgebra::Point2;
 
 const PIECE_MM: f64 = 12.0;
 const AXIAL: u32 = 8;
-
-fn adapt(c: &CornerDescriptor) -> TargetCorner {
-    TargetCorner::new(
-        Point2::new(c.x, c.y),
-        c.axes
-            .map(|a| {
-                [
-                    calib_targets_core::AxisEstimate {
-                        angle: a[0].angle,
-                        fit_std_error: a[0].fit_std_error,
-                    },
-                    calib_targets_core::AxisEstimate {
-                        angle: a[1].angle,
-                        fit_std_error: a[1].fit_std_error,
-                    },
-                ]
-            })
-            .expect("orientation fit enabled"),
-        c.response,
-    )
-}
 
 /// Render one pole strip flat and decode it with the ordinary planar detector.
 /// Returns the labelled corners as `(master_row, master_col)`.
@@ -68,11 +44,7 @@ fn decode_strip_flat(period: PuzzlePolePeriod) -> Vec<(i32, i32)> {
         .expect("decode PNG")
         .to_luma8();
 
-    let cfg = default_chess_config();
-    let descriptors = ChessDetector::new(cfg)
-        .expect("build ChESS detector")
-        .detect(&gray)
-        .expect("ChESS detection");
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     // The strip *is* a master sub-rectangle, so the planar detector needs no
     // knowledge of poles to read it. That is the point of this test.
@@ -86,7 +58,6 @@ fn decode_strip_flat(period: PuzzlePolePeriod) -> Vec<(i32, i32)> {
         height: gray.height() as usize,
         data: gray.as_raw(),
     };
-    let corners: Vec<TargetCorner> = descriptors.iter().map(adapt).collect();
     let found = detector
         .detect_with_corners(&view, &corners)
         .unwrap_or_else(|e| {

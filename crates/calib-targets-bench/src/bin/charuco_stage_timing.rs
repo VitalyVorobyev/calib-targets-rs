@@ -137,7 +137,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Corners are stable detector input; detect them once and reuse them for
     // every repeat so the timed loop measures only `detect`.
-    let corners = detect_corners(&view, &default_chess_config());
+    let corners = detect_corners(&view, &default_chess_config())?;
 
     // One diagnostics pass (production work, identical to `detect`) to recover
     // the candidate-cell count for the workload report. Not timed.

@@ -41,8 +41,7 @@ pub(crate) enum Cmd {
     Ablate(AblateArgs),
     /// Ground-truth accuracy suite: render every detector family's board
     /// through a grid of imaging conditions with exactly known corners and
-    /// score recall, wrong labels, RMS error, bias and the covariances'
-    /// variance factor. Writes markdown + JSON to bench_results/accuracy/
+    /// score recall, wrong labels, RMS error and bias. Writes markdown + JSON to bench_results/accuracy/
     /// (local-only); exits non-zero on any wrong label.
     Accuracy(AccuracyArgs),
 }
@@ -121,8 +120,8 @@ pub(crate) struct AblateArgs {
     #[arg(long, value_enum, default_value_t = EngineArg::Pipeline)]
     pub(crate) engine: EngineArg,
     /// Override chess-corners' axis-fit method.
-    #[arg(long, value_enum, default_value_t = OrientationMethodArg::RingFit)]
-    pub(crate) orientation_method: OrientationMethodArg,
+    #[arg(long, value_enum, default_value_t = OrientationArg::RingFit)]
+    pub(crate) orientation: OrientationArg,
     /// Optional JSON file with a partial `ChessboardParams` that seeds the
     /// baseline (the ablation perturbs each knob relative to this base).
     #[arg(long)]
@@ -189,8 +188,8 @@ pub(crate) struct DiagnoseArgs {
     /// the upstream default; `disk-fit` fits the axes from the gradients of a
     /// full disk around each corner, meant for strongly skewed corners (axis
     /// separation far from 90°).
-    #[arg(long, value_enum, default_value_t = OrientationMethodArg::RingFit)]
-    pub(crate) orientation_method: OrientationMethodArg,
+    #[arg(long, value_enum, default_value_t = OrientationArg::RingFit)]
+    pub(crate) orientation: OrientationArg,
 }
 
 #[derive(Args)]
@@ -216,8 +215,8 @@ pub(crate) struct RunArgs {
     /// the upstream default; `disk-fit` fits the axes from the gradients of a
     /// full disk around each corner, meant for strongly skewed corners (axis
     /// separation far from 90°).
-    #[arg(long, value_enum, default_value_t = OrientationMethodArg::RingFit)]
-    pub(crate) orientation_method: OrientationMethodArg,
+    #[arg(long, value_enum, default_value_t = OrientationArg::RingFit)]
+    pub(crate) orientation: OrientationArg,
 }
 
 #[derive(Args)]
@@ -242,8 +241,8 @@ pub(crate) struct PreviewArgs {
     /// the upstream default; `disk-fit` fits the axes from the gradients of a
     /// full disk around each corner, meant for strongly skewed corners (axis
     /// separation far from 90°).
-    #[arg(long, value_enum, default_value_t = OrientationMethodArg::RingFit)]
-    pub(crate) orientation_method: OrientationMethodArg,
+    #[arg(long, value_enum, default_value_t = OrientationArg::RingFit)]
+    pub(crate) orientation: OrientationArg,
 }
 
 #[derive(Args)]
@@ -307,25 +306,25 @@ impl From<EngineArg> for Engine {
 }
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, PartialEq, Eq)]
-pub(crate) enum OrientationMethodArg {
+pub(crate) enum OrientationArg {
     RingFit,
     DiskFit,
 }
 
-impl OrientationMethodArg {
+impl OrientationArg {
     pub(crate) fn slug(self) -> &'static str {
         match self {
-            OrientationMethodArg::RingFit => "ring_fit",
-            OrientationMethodArg::DiskFit => "disk_fit",
+            OrientationArg::RingFit => "ring_fit",
+            OrientationArg::DiskFit => "disk_fit",
         }
     }
 }
 
-impl From<OrientationMethodArg> for OrientationMethod {
-    fn from(v: OrientationMethodArg) -> Self {
+impl From<OrientationArg> for OrientationMethod {
+    fn from(v: OrientationArg) -> Self {
         match v {
-            OrientationMethodArg::RingFit => OrientationMethod::RingFit,
-            OrientationMethodArg::DiskFit => OrientationMethod::DiskFit,
+            OrientationArg::RingFit => OrientationMethod::RingFit,
+            OrientationArg::DiskFit => OrientationMethod::DiskFit,
         }
     }
 }

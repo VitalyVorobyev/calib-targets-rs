@@ -134,7 +134,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     // The example runs the corner front-end itself, rather than through
     // `MarkerBoardDetector::detect`, so that it can report the raw corners.
-    let corners = detect_corners(&src_view, &default_chess_config());
+    let corners = detect_corners(&src_view, &default_chess_config())?;
     info!("raw ChESS corners: {}", corners.len());
 
     let mut report = MarkerBoardDetectReport::new(&cfg, &config_path, corners.clone());

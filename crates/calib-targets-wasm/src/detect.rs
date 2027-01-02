@@ -1,11 +1,8 @@
 //! Single-pass and multi-config sweep detector WASM exports.
 
 use calib_targets_charuco::CharucoParams;
-use calib_targets_chessboard::{
-    ChessCorner, ChessboardDetector as ChessDetector, ChessboardParams,
-};
-use calib_targets_core::ChessConfigInput;
-use calib_targets_marker::{MarkerBoardDetector, MarkerBoardParams};
+use calib_targets_chessboard::{ChessCorner, ChessboardParams};
+use calib_targets_marker::MarkerBoardParams;
 use calib_targets_puzzleboard::{PuzzleBoardParams, PuzzlePoleParams};
 use wasm_bindgen::prelude::*;
 
@@ -19,7 +16,9 @@ use crate::{
 
 /// Detect ChESS corners in a grayscale image.
 ///
-/// Returns an array of `{ position: [x, y], orientation, strength }`.
+/// `chess_cfg` may be `null`, which means the default.
+///
+/// Returns an array of `{ position: [x, y], axes, strength }`.
 #[wasm_bindgen]
 pub fn detect_corners(
     width: u32,
@@ -28,8 +27,8 @@ pub fn detect_corners(
     chess_cfg: JsValue,
 ) -> Result<JsValue, JsError> {
     let view = gray_view(pixels, width, height)?;
-    let cfg = from_js::<ChessConfigInput>(chess_cfg)?.into();
-    let corners = calib_targets_chessboard::detect_corners(&view, &cfg);
+    let cfg = resolve_chess_cfg(chess_cfg)?;
+    let corners = calib_targets::detect::detect_corners(&view, &cfg)?;
     to_js(&corners)
 }
 
@@ -53,15 +52,9 @@ pub fn detect_chessboard(
     let cb_params: ChessboardParams = from_js(params)?;
     let chess = resolve_chess_cfg(chess_cfg)?;
 
-    // The frame's noise level goes onto the result's `quality`, which the
-    // corner-cloud detector cannot know.
-    let frame = calib_targets_chessboard::detect_corner_frame(&view, &chess);
-    let detector = ChessDetector::new(cb_params).map_err(|e| JsError::new(&e.to_string()))?;
-    let result = detector.detect(&frame.corners).map(|mut d| {
-        d.quality = d.quality.with_noise_sigma(frame.noise_sigma);
-        d
-    });
-    to_js(&result)
+    detection_to_js(calib_targets::detect::detect_chessboard(
+        &view, &chess, &cb_params,
+    ))
 }
 
 /// Detect all chessboard components in a grayscale image.
@@ -83,13 +76,8 @@ pub fn detect_chessboard_all(
     let cb_params: ChessboardParams = from_js(params)?;
     let chess = resolve_chess_cfg(chess_cfg)?;
 
-    let frame = calib_targets_chessboard::detect_corner_frame(&view, &chess);
-    let detector = ChessDetector::new(cb_params).map_err(|e| JsError::new(&e.to_string()))?;
-    let mut results = detector.detect_all(&frame.corners);
-    for d in &mut results {
-        d.quality = d.quality.with_noise_sigma(frame.noise_sigma);
-    }
-    to_js(&results)
+    let detections = calib_targets::detect::detect_chessboard_all(&view, &chess, &cb_params)?;
+    to_js(&detections)
 }
 
 // ---------------------------------------------------------------------------
@@ -128,8 +116,8 @@ pub fn detect_charuco(
 /// [`detect_corners`]).
 ///
 /// Returns a `CharucoDetection` JS object, or `null` if no board is found.
-/// Throws on an invalid image, board spec or parameters. `params.chess`
-/// is not read: `corners` is taken as given.
+/// Throws on an invalid image, board spec or parameters. Of `params.chess`
+/// only the refiner is used: `corners` is taken as given.
 #[wasm_bindgen]
 pub fn detect_charuco_with_corners(
     width: u32,
@@ -157,13 +145,7 @@ pub fn detect_charuco_with_corners(
 ///
 /// Returns a `MarkerBoardDetection` JS object, or `null` if not found.
 /// If `chess_cfg` is provided, it overrides `params.chess`.
-///
-/// `MarkerBoardDetector::detect_with_corners` now returns `Result`, not
-/// `Option`, and its error type (`MarkerBoardDetectError`) does not
-/// implement `Serialize`. The error is dropped via `.ok()` rather than
-/// forwarded, so a miss still reaches JS as `null` — exactly the old
-/// `Option`-returning contract. Bad `params` (detector construction
-/// failure) still throws, unchanged from before.
+/// Throws on an invalid image, board spec or parameters.
 #[wasm_bindgen]
 pub fn detect_marker_board(
     width: u32,
@@ -176,18 +158,17 @@ pub fn detect_marker_board(
     let mut mb_params: MarkerBoardParams = from_js(params)?;
     apply_chess_cfg_override(&mut mb_params.chess, chess_cfg)?;
 
-    let detector = MarkerBoardDetector::new(mb_params).map_err(|e| JsError::new(&e.to_string()))?;
-    let result = detector.detect(&view).ok();
-    to_js(&result)
+    detection_to_js(calib_targets::detect::detect_marker_board(
+        &view, &mb_params,
+    ))
 }
 
 /// Detect a checkerboard+circles marker board from a pre-detected corner
 /// cloud (see [`detect_corners`]).
 ///
 /// Returns a `MarkerBoardDetection` JS object, or `null` if not found.
-/// `params.chess` is not read: `corners` is taken as given. See
-/// [`detect_marker_board`] for the null-on-miss / throw-on-bad-params
-/// contract.
+/// Throws on an invalid image, board spec or parameters.
+/// `params.chess` is only validated: `corners` is taken as given.
 #[wasm_bindgen]
 pub fn detect_marker_board_with_corners(
     width: u32,
@@ -200,9 +181,9 @@ pub fn detect_marker_board_with_corners(
     let mb_params: MarkerBoardParams = from_js(params)?;
     let corners: Vec<ChessCorner> = from_js(corners)?;
 
-    let detector = MarkerBoardDetector::new(mb_params).map_err(|e| JsError::new(&e.to_string()))?;
-    let result = detector.detect_with_corners(&view, &corners).ok();
-    to_js(&result)
+    detection_to_js(calib_targets::detect::detect_marker_board_with_corners(
+        &view, &corners, &mb_params,
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +227,7 @@ pub fn detect_puzzleboard(
 ///
 /// Returns a `PuzzleBoardDetection` JS object, or `null` if no board is found.
 /// Throws on an invalid image, board spec or parameters.
-/// `params.chess` is not read: `corners` is taken as given.
+/// `params.chess` is only validated: `corners` is taken as given.
 #[wasm_bindgen]
 pub fn detect_puzzleboard_with_corners(
     width: u32,
@@ -389,7 +370,7 @@ pub fn detect_puzzlepole(
 
 /// Detect a PuzzlePole from a pre-detected corner cloud (see [`detect_corners`]).
 ///
-/// `params.chess` is not read: `corners` is taken as given.
+/// `params.chess` is only validated: `corners` is taken as given.
 #[wasm_bindgen]
 pub fn detect_puzzlepole_with_corners(
     width: u32,

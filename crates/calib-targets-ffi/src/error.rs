@@ -50,6 +50,15 @@ impl FfiError {
 
 pub(crate) type FfiResult<T> = Result<T, FfiError>;
 
+/// The diagnostics describe a detection that found a board or missed it. Any
+/// other error means that the detection did not run.
+pub(crate) fn fail_unless_missed<T>(result: FfiResult<T>) -> FfiResult<()> {
+    match result {
+        Err(err) if err.status != ct_status_t::CT_STATUS_NOT_FOUND => Err(err),
+        _ => Ok(()),
+    }
+}
+
 thread_local! {
     pub(crate) static LAST_ERROR_MESSAGE: RefCell<Vec<u8>> = RefCell::new(vec![0]);
 }

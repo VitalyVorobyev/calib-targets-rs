@@ -22,14 +22,14 @@ use projective_grid::{expert::lattice::predict_grid_position, LatticeKind};
 ///
 /// If the deviation from the average prediction exceeds
 /// `threshold_rel * local_pitch`, the corner is re-detected near the
-/// predicted position using [`Redetector::locate`].  If re-detection
+/// predicted position using [`Redetector::strongest`].  If re-detection
 /// fails, the corner is snapped to the predicted position (never removed).
 pub(crate) fn smooth_grid_corners(
     corner_map: &mut CornerMap,
     image: &GrayImageView<'_>,
     px_per_square: f32,
     threshold_rel: f32,
-    redetector: &mut Redetector<'_>,
+    redetector: &mut Redetector,
 ) {
     if threshold_rel.is_infinite() || corner_map.len() < 3 {
         return;
@@ -70,10 +70,11 @@ pub(crate) fn smooth_grid_corners(
     }
 
     for (gc, predicted, roi_half_px) in flagged {
-        // Only the position feeds the corner map (marker sampling); output
-        // corners keep their measured position, so no covariance is needed.
-        match redetector.locate(image, predicted, roi_half_px) {
-            Some(new_pos) => {
+        // The corner map only feeds marker sampling; output corners keep their
+        // measured position.
+        match redetector.strongest(image, predicted, roi_half_px) {
+            Some(found) => {
+                let new_pos = Point2::new(found.x, found.y);
                 debug!(
                     "grid smoothness: re-detected corner ({},{}) at ({:.1},{:.1}) -> ({:.1},{:.1})",
                     gc.u, gc.v, corner_map[&gc].x, corner_map[&gc].y, new_pos.x, new_pos.y
@@ -135,7 +136,6 @@ fn local_corner_pitch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detector::corner_refit::FrameNoise;
 
     /// Helper: build a simple grid of corners with uniform spacing.
     fn make_grid(rows: i32, cols: i32, spacing: f32) -> CornerMap {
@@ -167,7 +167,7 @@ mod tests {
             height: 1,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut detector = Redetector::new(&front_end, FrameNoise::Unresolved);
+        let mut detector = Redetector::new(&front_end);
 
         smooth_grid_corners(&mut map, &dummy_image, spacing, 0.05, &mut detector);
 
@@ -191,7 +191,7 @@ mod tests {
             height: 1,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut detector = Redetector::new(&front_end, FrameNoise::Unresolved);
+        let mut detector = Redetector::new(&front_end);
 
         smooth_grid_corners(&mut map, &dummy_image, spacing, 0.05, &mut detector);
 
@@ -224,7 +224,7 @@ mod tests {
             height: 1,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut detector = Redetector::new(&front_end, FrameNoise::Unresolved);
+        let mut detector = Redetector::new(&front_end);
 
         smooth_grid_corners(&mut map, &dummy_image, spacing, 0.05, &mut detector);
 
@@ -246,7 +246,7 @@ mod tests {
             height: 1,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut detector = Redetector::new(&front_end, FrameNoise::Unresolved);
+        let mut detector = Redetector::new(&front_end);
 
         smooth_grid_corners(&mut map, &dummy_image, spacing, 0.05, &mut detector);
 
@@ -271,7 +271,7 @@ mod tests {
             height: 1,
         };
         let front_end = calib_targets_core::default_chess_config();
-        let mut detector = Redetector::new(&front_end, FrameNoise::Unresolved);
+        let mut detector = Redetector::new(&front_end);
 
         smooth_grid_corners(&mut map, &dummy_image, spacing, 0.05, &mut detector);
 

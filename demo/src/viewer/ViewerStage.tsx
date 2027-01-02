@@ -19,10 +19,8 @@ import { availabilityOf, layerMenu, visiblePartsOf } from "./layers";
 export interface ViewerStageProps {
   image: ImageRecord;
   detection: TargetDetection | null;
-  covariance: boolean;
   layers: Record<LayerId, boolean>;
   onLayer: (layer: LayerId, visible: boolean) => void;
-  ellipseScale: number;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   /** The text for the readout where the pointer is over an item. */
@@ -46,10 +44,8 @@ const EMPTY: TargetDetection = { kind: "corners" };
 export function ViewerStage({
   image,
   detection,
-  covariance,
   layers,
   onLayer,
-  ellipseScale,
   selectedId,
   onSelect,
   describe,
@@ -61,13 +57,8 @@ export function ViewerStage({
   const [hovered, setHovered] = useState<string | null>(null);
 
   const shown = useMemo(() => visiblePartsOf(detection ?? EMPTY, layers), [detection, layers]);
-  const menu = useMemo(
-    () => layerMenu(layers, availabilityOf(detection ?? EMPTY, covariance)),
-    [detection, covariance, layers],
-  );
+  const menu = useMemo(() => layerMenu(layers, availabilityOf(detection ?? EMPTY)), [detection, layers]);
   const selected = useMemo(() => (selectedId === null ? [] : [selectedId]), [selectedId]);
-  const ellipses = layers.ellipses && covariance;
-  const uncertainty = useMemo(() => (ellipses ? { scale: ellipseScale } : undefined), [ellipses, ellipseScale]);
   const onHoverChange = (hit: TargetHit | null) => setHovered(hit === null ? null : String(hit.id));
 
   return (
@@ -91,7 +82,6 @@ export function ViewerStage({
         banner={
           <div className="flex flex-wrap gap-1.5">
             {stale && <StageNote className="ring-1 ring-warn">Settings changed since this result</StageNote>}
-            {ellipses && <StageNote>{`Uncertainty ellipses: 1σ × ${ellipseScale}`}</StageNote>}
           </div>
         }
       >
@@ -104,7 +94,6 @@ export function ViewerStage({
             selectedIds={selected}
             onHoverChange={onHoverChange}
             onItemPress={(hit) => onSelect(String(hit.id))}
-            uncertainty={uncertainty}
             dimmed={stale}
           />
         )}

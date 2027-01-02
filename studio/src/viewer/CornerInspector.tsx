@@ -1,12 +1,9 @@
-// The corner the user pressed on the image: its label, id, position, score and, when the
-// server reports a covariance for it, σ_max.
+// The corner the user pressed on the image: its label, id, position and score.
 
 import type { BaselineCorner } from "../api/types";
 import { eyebrow } from "../theme/classes";
-import { sigmaOf } from "./detection";
 
 export function CornerInspector({ corner }: { corner: BaselineCorner | null }) {
-  const sigma = corner === null ? null : sigmaOf(corner);
   const rows: [string, string][] =
     corner === null
       ? []
@@ -15,7 +12,6 @@ export function CornerInspector({ corner }: { corner: BaselineCorner | null }) {
           ...(corner.id == null ? [] : ([["id", String(corner.id)]] as [string, string][])),
           ["x, y", `${corner.x.toFixed(2)}, ${corner.y.toFixed(2)} px`],
           ["score", corner.score.toFixed(1)],
-          ["σ max", sigma === null ? "no covariance" : `${sigma.toFixed(3)} px`],
         ];
   return (
     <section className="flex flex-col gap-2">

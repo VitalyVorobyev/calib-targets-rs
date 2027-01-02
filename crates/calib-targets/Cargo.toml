@@ -67,7 +67,6 @@ tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
 assert_cmd.workspace = true
-chess-corners = { workspace = true, features = ["rayon"] }
 criterion.workspace = true
 log.workspace = true
 predicates.workspace = true

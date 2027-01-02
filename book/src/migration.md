@@ -2,8 +2,8 @@
 source of truth, browsable in the repo and rendered here in the book. The
 current release comes first; the previous guide follows for consumers
 upgrading across two releases. -->
-{{#include ../../docs/migrations/0.19.0.md}}
+{{#include ../../docs/migrations/0.20.0.md}}
 
 ---
 
-{{#include ../../docs/migrations/0.18.0.md}}
+{{#include ../../docs/migrations/0.19.0.md}}

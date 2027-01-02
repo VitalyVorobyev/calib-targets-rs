@@ -55,7 +55,7 @@ detector to marker scenes:
 | Symptom | Likely stage | What it means / knob to try |
 |---|---|---|
 | No grid / `None` from Stage 0 | Stage 0 (chessboard) | Sparse corner cloud or clustering failure — see the [chessboard failure modes](pipeline_chessboard.md#failure-modes). |
-| `NoMarkers` (grid found, no decodes) | Stage 3 (decode) | Wrong `dictionary` / `marker_size_rel` / `border_bits`, or blur. Verify the board spec, give the markers more pixels (`chess.upscale`), check `inset_frac`. |
+| `NoMarkers` (grid found, no decodes) | Stage 3 (decode) | Wrong `dictionary` / `marker_size_rel` / `border_bits`, or blur. Verify the board spec, give the markers more pixels (`chess.scale`), check `inset_frac`. |
 | `AlignmentFailed { inliers: 0 }` | Stage 4 | No decoded ID is in the layout — board-spec mismatch (`rows`, `cols`, `dictionary`, `marker_layout`) or a non-zero `first_marker` offset. |
 | `AlignmentFailed`, small but non-zero inliers | Stage 4 | Partial view or strong perspective — lower `min_marker_inliers` to what you reliably see. |
 | Small soft-matcher margin | Stage 3 (board-level matcher) | Ambiguous decodes / heavy bit noise — the margin gate is flagging a low-confidence alignment. |

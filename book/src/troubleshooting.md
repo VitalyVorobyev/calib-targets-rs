@@ -48,9 +48,10 @@ components:
 ```rust,no_run
 use calib_targets::detect::{default_chess_config, detect_corners, gray_view};
 use calib_targets_chessboard::{trace_topological, ChessboardParams};
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
 # let img: image::GrayImage = todo!();
 
-let corners = detect_corners(&gray_view(&img), &default_chess_config());
+let corners = detect_corners(&gray_view(&img), &default_chess_config())?;
 match trace_topological(&corners, &ChessboardParams::default()) {
     Ok(trace) => {
         let usable = trace.corners.iter().filter(|c| c.usable).count();
@@ -61,6 +62,8 @@ match trace_topological(&corners, &ChessboardParams::default()) {
     }
     Err(e) => println!("topological stage produced no grid: {e}"),
 }
+# Ok(())
+# }
 ```
 
 > `trace_topological` (and the `TopologicalTrace` type) are gated behind the
@@ -76,10 +79,7 @@ match trace_topological(&corners, &ChessboardParams::default()) {
    `calib_targets::detect::default_chess_config()` with a custom
    `DetectorConfig` if necessary — e.g.
    `default_chess_config().with_threshold(8.0)` to drop the noise floor
-   below the workspace default of `15.0`. Since chess-corners 1.0 the
-   threshold is a plain absolute response floor (`f32`); the `Threshold`
-   enum and its relative mode are gone — ChESS reads only an absolute
-   floor now.
+   below the workspace default of `15.0`.
 
 2. **Corners found but few `usable`?** The prefilter is rejecting most
    corners — either on `strength` or because their axes are too uncertain
@@ -125,7 +125,7 @@ marker was decoded inside any cell.
 3. **Blurry or small markers?** Every cell is thresholded on its own and its bits
    are scored softly, so there is no border or threshold knob to lower. What helps
    is resolution: more pixels per marker bit (move closer, or set the corner
-   detector's `upscale` for small cells), and a correct `inset_frac`.
+   detector's `scale` to `Double` for small cells), and a correct `inset_frac`.
 
 4. **Uneven lighting?** Per-cell thresholding already absorbs smooth gradients. Specular
    reflections inside a marker cannot be corrected by thresholding at all.
@@ -166,7 +166,7 @@ specification in a geometrically consistent way.
 
 | Problem | Recommended fix |
 |---|---|
-| Strong blur | More pixels per square: move closer, or the corner detector's `upscale` |
+| Strong blur | More pixels per square: move closer, or the corner detector's `scale` |
 | Uneven / gradient lighting | Nothing to do — markers are thresholded per cell |
 | Strong perspective / wide-angle | Raise `edge_axis_tol_deg` / `attach_axis_tol_deg` / `geometry_check_local_h_tol_rel` on the chessboard side |
 | Partial occlusion | Use `detect_chessboard_all`; for ChArUco, lower `min_marker_inliers` |
