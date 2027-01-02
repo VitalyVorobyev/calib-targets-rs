@@ -2,13 +2,13 @@
 
 use crate::PuzzlePoleSpecError;
 use calib_targets_chessboard::ChessboardParamsError;
-use calib_targets_core::ChessError;
+use calib_targets_core::{ChessConfigError, ChessError};
 
 /// Why a PuzzlePole detection did not produce a result.
 ///
 /// Most variants represent a **miss** (no decodable fragment in the image),
-/// while configuration errors ([`Self::Spec`], [`Self::Chessboard`],
-/// [`Self::Corners`], [`Self::WindowBelowFloor`]) report an invalid image or
+/// while [`Self::Spec`], [`Self::Chessboard`], [`Self::ChessConfig`],
+/// [`Self::Corners`] and [`Self::WindowBelowFloor`] report an invalid image or
 /// invalid caller parameters (`is_not_found() == false`).
 #[non_exhaustive]
 #[derive(thiserror::Error, Debug)]
@@ -19,10 +19,13 @@ pub enum PuzzlePoleDetectError {
     /// The chessboard detector parameters were invalid.
     #[error(transparent)]
     Chessboard(#[from] ChessboardParamsError),
-    /// The corner pass could not run: its configuration
-    /// ([`PuzzlePoleParams::chess`](crate::PuzzlePoleParams::chess)) is invalid,
-    /// the image buffer does not match its dimensions, or the search needs more
-    /// memory than the platform can address.
+    /// The corner detector configuration
+    /// ([`PuzzlePoleParams::chess`](crate::PuzzlePoleParams::chess)) is invalid.
+    #[error("invalid corner detector configuration: {0}")]
+    ChessConfig(#[from] ChessConfigError),
+    /// The corner pass could not run: the image buffer does not match its
+    /// dimensions, or the search needs more memory than the platform can
+    /// address.
     #[error("corner detection failed: {0}")]
     Corners(#[from] ChessError),
     /// The decode window is smaller than the measured uniqueness floor
@@ -114,6 +117,7 @@ impl PuzzlePoleDetectError {
         match self {
             Self::Spec(_)
             | Self::Chessboard(_)
+            | Self::ChessConfig(_)
             | Self::Corners(_)
             | Self::WindowBelowFloor { .. } => false,
             Self::ChessboardNotDetected

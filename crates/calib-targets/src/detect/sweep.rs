@@ -1,6 +1,8 @@
 //! Multi-config parameter sweeps for top-level detectors.
 
-use super::{charuco, chessboard, core, marker, puzzleboard, DetectError, DetectorConfig};
+use super::{
+    board_corners, charuco, chessboard, core, marker, puzzleboard, DetectError, DetectorConfig,
+};
 use crate::ChessCorner;
 
 /// Return the corner pass for `chess_cfg`, running it exactly once per
@@ -26,7 +28,7 @@ fn cached_corners<'cache>(
     let idx = match cache.iter().position(|(cfg, _)| cfg == chess_cfg) {
         Some(idx) => idx,
         None => {
-            cache.push((*chess_cfg, chessboard::detect_corners(img, chess_cfg)?));
+            cache.push((*chess_cfg, board_corners(img, chess_cfg)?));
             cache.len() - 1
         }
     };

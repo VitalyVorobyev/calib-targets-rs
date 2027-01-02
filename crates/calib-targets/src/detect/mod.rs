@@ -58,10 +58,11 @@ use crate::{charuco, chessboard, core, marker, puzzleboard};
 #[cfg(feature = "tracing")]
 use tracing::instrument;
 
-// The corner detector's configuration, complete, and its error: nobody needs
+// The corner detector's configuration, complete, and its errors: nobody needs
 // `chess-corners` itself to use them.
 pub use core::{
-    ChessError, DetectorConfig, ImageRefiner, OnReject, OrientationMethod, SaddlePoint, SearchScale,
+    ChessConfigError, ChessError, DetectorConfig, ImageRefiner, OnReject, OrientationMethod,
+    SaddlePoint, SearchScale,
 };
 
 #[cfg(feature = "diagnostics")]
@@ -98,6 +99,11 @@ pub enum DetectError {
     /// needs more memory than the platform can address.
     #[error("corner detection failed: {0}")]
     Corners(#[from] ChessError),
+
+    /// The corner detector configuration passed to a chessboard function is
+    /// invalid.
+    #[error("invalid corner detector configuration: {0}")]
+    ChessConfig(#[from] ChessConfigError),
 
     /// Construction of the ChArUco board layout failed.
     #[error(transparent)]
@@ -178,6 +184,7 @@ impl DetectError {
             | Self::InvalidGrayDimensions { .. }
             | Self::EmptySweep { .. }
             | Self::Corners(_)
+            | Self::ChessConfig(_)
             | Self::CharucoBoard(_)
             | Self::PuzzleBoardSpec(_)
             | Self::PuzzlePoleSpec(_)
@@ -253,6 +260,15 @@ pub fn detect_corners_default(
     detect_corners(img, &default_chess_config())
 }
 
+/// [`detect_corners`] for a board detector, which cannot use every config.
+fn board_corners(
+    img: &core::GrayImageView<'_>,
+    cfg: &DetectorConfig,
+) -> Result<Vec<chessboard::ChessCorner>, DetectError> {
+    core::check_board_chess_config(cfg)?;
+    detect_corners(img, cfg)
+}
+
 /// Run the chessboard detector end-to-end: ChESS corners -> chessboard grid.
 ///
 /// This is the primary chessboard entry point. It runs ChESS corner
@@ -282,7 +298,7 @@ pub fn detect_chessboard(
     chess_cfg: &DetectorConfig,
     params: &chessboard::ChessboardParams,
 ) -> Result<chessboard::ChessboardDetection, DetectError> {
-    let corners = detect_corners(img, chess_cfg)?;
+    let corners = board_corners(img, chess_cfg)?;
     chessboard::ChessboardDetector::new(params.clone())?
         .detect(&corners)
         .ok_or(DetectError::NoDetection {
@@ -306,7 +322,7 @@ pub fn detect_chessboard_all(
     chess_cfg: &DetectorConfig,
     params: &chessboard::ChessboardParams,
 ) -> Result<Vec<chessboard::ChessboardDetection>, DetectError> {
-    let corners = detect_corners(img, chess_cfg)?;
+    let corners = board_corners(img, chess_cfg)?;
     Ok(chessboard::ChessboardDetector::new(params.clone())?.detect_all(&corners))
 }
 

@@ -939,12 +939,6 @@ typedef struct ct_puzzleboard_detect_buffers_t {
  */
 #define CT_ORIENTATION_DISK_FIT 1
 
-/**
- * Skip the fit. The detectors of this library need the axes and find no board
- * without them.
- */
-#define CT_ORIENTATION_NONE 2
-
 #define CT_MARKER_LAYOUT_OPENCV_CHARUCO 1
 
 #define CT_TARGET_KIND_CHESSBOARD 1

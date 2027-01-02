@@ -52,6 +52,34 @@ pub fn default_chess_config() -> DetectorConfig {
         .with_refiner(SaddlePoint::new(2).with_on_reject(OnReject::KeepCenterOfMass))
 }
 
+/// Why a board detector refuses a corner configuration.
+#[non_exhaustive]
+#[derive(Debug, thiserror::Error)]
+pub enum ChessConfigError {
+    /// A value is out of its range ([`DetectorConfig::validate`]).
+    #[error(transparent)]
+    Invalid(#[from] ChessError),
+    /// [`DetectorConfig::orientation`] is `None`. Corners without axes cannot be
+    /// joined into a grid, so no image would ever give a board.
+    #[error(
+        "`orientation` is off, and without the axes of the corners no board can be found; \
+         use \"ring_fit\", the default, or \"disk_fit\""
+    )]
+    NoOrientation,
+}
+
+/// Checks that a board can be found with `config`.
+///
+/// Workspace-internal; not part of the semver contract.
+#[doc(hidden)]
+pub fn check_board_chess_config(config: &DetectorConfig) -> Result<(), ChessConfigError> {
+    config.validate()?;
+    if config.orientation.is_none() {
+        return Err(ChessConfigError::NoOrientation);
+    }
+    Ok(())
+}
+
 /// Reads a [`DetectorConfig`] in which an omitted key has its
 /// [`default_chess_config`] value. `DetectorConfig`'s own reader takes the
 /// `chess-corners` default instead.
@@ -163,6 +191,20 @@ mod tests {
         );
         let other = DetectorConfig::thorough().with_orientation(OrientationMethod::DiskFit);
         assert_eq!(read(serde_json::to_value(other).unwrap()).unwrap(), other);
+    }
+
+    #[test]
+    fn a_board_detector_needs_a_valid_config_with_orientation() {
+        let config = default_chess_config();
+        assert!(check_board_chess_config(&config).is_ok());
+        assert!(matches!(
+            check_board_chess_config(&config.with_threshold(-1.0)),
+            Err(ChessConfigError::Invalid(ChessError::InvalidThreshold(_)))
+        ));
+        assert!(matches!(
+            check_board_chess_config(&config.without_orientation()),
+            Err(ChessConfigError::NoOrientation)
+        ));
     }
 
     #[test]

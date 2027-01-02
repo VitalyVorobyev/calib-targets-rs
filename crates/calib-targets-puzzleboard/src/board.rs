@@ -45,7 +45,7 @@ pub struct PuzzleBoardSpec {
 /// Errors returned by [`PuzzleBoardSpec::new`] and by
 /// [`PuzzleBoardDetector::new`](crate::PuzzleBoardDetector::new) (the latter
 /// also surfaces an invalid embedded configuration via
-/// [`PuzzleBoardSpecError::Chessboard`] and [`PuzzleBoardSpecError::Corners`]).
+/// [`PuzzleBoardSpecError::Chessboard`] and [`PuzzleBoardSpecError::ChessConfig`]).
 #[non_exhaustive]
 #[derive(thiserror::Error, Debug)]
 pub enum PuzzleBoardSpecError {
@@ -57,7 +57,7 @@ pub enum PuzzleBoardSpecError {
     /// The corner detector configuration
     /// ([`PuzzleBoardParams::chess`](crate::PuzzleBoardParams::chess)) is invalid.
     #[error("invalid corner detector configuration: {0}")]
-    Corners(#[from] calib_targets_core::ChessError),
+    ChessConfig(#[from] calib_targets_core::ChessConfigError),
     /// `rows` or `cols` is below 4, the smallest window the master code
     /// distinguishes at a fixed orientation. Note that a *detector* needs more
     /// than this — see

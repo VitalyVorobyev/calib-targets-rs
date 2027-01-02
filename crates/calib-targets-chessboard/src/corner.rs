@@ -41,14 +41,11 @@ pub fn detect_corners(
 /// [`ChessCorner`].
 fn adapt_chess_corner(c: &chess_corners::CornerDescriptor) -> ChessCorner {
     // `CornerDescriptor::axes` is `None` when the upstream orientation fit was
-    // skipped (`DetectorConfig::without_orientation`). Every detection entry
-    // point in this workspace leaves orientation enabled, so this is the
-    // defensive branch rather than the common one — but it must not fabricate
-    // a confident axis. `AxisEstimate::default()` is the workspace's existing
+    // skipped (`DetectorConfig::without_orientation`). The board detectors refuse
+    // such a config; a caller who only wants positions may use it. Do not
+    // fabricate a confident axis: `AxisEstimate::default()` is the workspace's
     // no-information sentinel (`fit_std_error = π`), which every axis-aware stage
-    // already treats as "skip this corner", so an orientation-free descriptor
-    // degrades to a bare position instead of poisoning the grid with a
-    // zero-error axis at angle 0.
+    // treats as "skip this corner".
     let axes = c.axes.map_or_else(
         || [AxisEstimate::default(); 2],
         |axes| {

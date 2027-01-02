@@ -192,9 +192,8 @@ fn chess_config_init_default_is_the_workspace_default() {
     );
 
     config.refiner = CT_IMAGE_REFINER_NONE;
-    config.orientation = CT_ORIENTATION_NONE;
     let converted = convert::convert_chess_config(&config).unwrap();
-    assert!(converted.refiner.is_none() && converted.orientation.is_none());
+    assert!(converted.refiner.is_none());
 }
 
 #[test]
@@ -207,7 +206,7 @@ fn chess_config_rejects_invalid_values() {
         |c| c.refiner = 2,
         |c| c.refiner_radius = 0,
         |c| c.on_reject = 2,
-        |c| c.orientation = 3,
+        |c| c.orientation = 2,
     ];
     for (k, change) in invalid.into_iter().enumerate() {
         let mut config = chess_config_default_values();

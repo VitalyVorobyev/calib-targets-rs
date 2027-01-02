@@ -71,9 +71,6 @@ pub type ct_orientation_method_t = u32;
 pub const CT_ORIENTATION_RING_FIT: ct_orientation_method_t = 0;
 /// Fit every pixel around the corner: more accurate, several times slower.
 pub const CT_ORIENTATION_DISK_FIT: ct_orientation_method_t = 1;
-/// Skip the fit. The detectors of this library need the axes and find no board
-/// without them.
-pub const CT_ORIENTATION_NONE: ct_orientation_method_t = 2;
 
 /// Fixed board marker-layout identifier type.
 pub type ct_marker_layout_t = u32;

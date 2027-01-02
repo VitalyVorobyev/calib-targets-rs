@@ -142,7 +142,7 @@ pub enum CharucoBoardError {
     /// The corner detector configuration
     /// ([`CharucoParams::chess`](crate::CharucoParams::chess)) is invalid.
     #[error("invalid corner detector configuration: {0}")]
-    Corners(#[from] calib_targets_core::ChessError),
+    ChessConfig(#[from] calib_targets_core::ChessConfigError),
 }
 
 /// Errors from loading a board specification via [`load_board_spec_any`].

@@ -143,7 +143,7 @@ impl CharucoDetector {
     pub fn new(params: CharucoParams) -> Result<Self, CharucoBoardError> {
         let board = CharucoBoard::new(params.board)?;
         let chessboard = ChessDetector::new(params.chessboard.clone())?;
-        params.chess.validate()?;
+        calib_targets_core::check_board_chess_config(&params.chess)?;
         Ok(Self {
             board,
             chessboard,

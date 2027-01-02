@@ -1,7 +1,7 @@
 //! Typed failure modes of the marker-board detector.
 
 use calib_targets_chessboard::ChessboardParamsError;
-use calib_targets_core::ChessError;
+use calib_targets_core::{ChessConfigError, ChessError};
 
 /// Invalid configuration supplied to [`crate::MarkerBoardDetector::new`].
 #[non_exhaustive]
@@ -13,7 +13,7 @@ pub enum MarkerBoardParamsError {
     /// The corner detector configuration
     /// ([`MarkerBoardParams::chess`](crate::MarkerBoardParams::chess)) is invalid.
     #[error("invalid corner detector configuration: {0}")]
-    Corners(#[from] ChessError),
+    ChessConfig(#[from] ChessConfigError),
     /// Board dimensions must have at least 2×2 inner corners.
     #[error("invalid marker board dimensions {rows}×{cols}: both must be >= 2")]
     InvalidBoardDimensions {

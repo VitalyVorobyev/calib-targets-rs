@@ -77,8 +77,8 @@ class ChessConfig:
     #: ``None`` keeps every corner at the center of mass of the detector's
     #: response.
     refiner: SaddlePoint | None = SaddlePoint(2, OnReject.KEEP_CENTER_OF_MASS)
-    #: ``None`` skips the fit of the two grid axes. The board detectors need the
-    #: axes and find nothing without them.
+    #: ``None`` skips the fit of the two grid axes. Without them no board can be
+    #: found, so every ``detect_*`` function raises ``ValueError``.
     orientation: OrientationMethod | None = OrientationMethod.RING_FIT
 
     def to_dict(self) -> dict[str, Any]:

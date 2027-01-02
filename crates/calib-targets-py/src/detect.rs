@@ -1,3 +1,4 @@
+use ::calib_targets::core::check_board_chess_config;
 use ::calib_targets::{charuco, chessboard, detect, marker, puzzleboard};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
@@ -156,6 +157,7 @@ pub(crate) fn trace_chessboard_topological(
     let height = img.height as u32;
     let params = chessboard_params_from_py(params)?;
     let chess_cfg = chess_cfg_from_py(chess_cfg)?;
+    check_board_chess_config(&chess_cfg).map_err(|err| value_error(err.to_string()))?;
 
     let corners = py
         .detach(move || detect::detect_corners(&img.view(), &chess_cfg))

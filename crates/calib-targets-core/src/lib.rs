@@ -47,10 +47,10 @@ pub use image::{
 // The corner detector's configuration and error, and nothing else of `chess-corners`:
 // re-exporting more would freeze it into this crate's semver contract.
 #[doc(hidden)]
-pub use chess::ChessConfigInput;
+pub use chess::{check_board_chess_config, ChessConfigInput};
 pub use chess::{
-    default_chess_config, ChessError, DetectorConfig, ImageRefiner, OnReject, OrientationMethod,
-    SaddlePoint, SearchScale,
+    default_chess_config, ChessConfigError, ChessError, DetectorConfig, ImageRefiner, OnReject,
+    OrientationMethod, SaddlePoint, SearchScale,
 };
 pub use corner::{AxisEstimate, LabeledCorner, TargetDetection, TargetKind};
 pub use corner_map::{complete_cell_corners, corner_map_bounds, CornerMap};

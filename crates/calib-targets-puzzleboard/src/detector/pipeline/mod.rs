@@ -66,7 +66,7 @@ impl PuzzleBoardDetector {
             params.board.origin_col,
         )?;
         let chessboard = ChessDetector::new(params.chessboard.clone())?;
-        params.chess.validate()?;
+        calib_targets_core::check_board_chess_config(&params.chess)?;
         Ok(Self { params, chessboard })
     }
 

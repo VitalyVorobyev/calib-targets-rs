@@ -625,9 +625,18 @@ def test_a_misuse_raises_value_error() -> None:
         ct.detect_charuco(blank, params=params)
 
 
-def test_an_invalid_corner_config_raises_value_error() -> None:
+@pytest.mark.parametrize(
+    ("chess", "cause"),
+    [
+        (ct.ChessConfig(threshold=-1.0), "threshold"),
+        # Corners alone do not need axes, a board does.
+        (ct.ChessConfig(orientation=None), "orientation"),
+    ],
+)
+def test_an_invalid_corner_config_raises_value_error(
+    chess: ct.ChessConfig, cause: str
+) -> None:
     blank = np.full((240, 320), 128, dtype=np.uint8)
-    chess = ct.ChessConfig(threshold=-1.0)
     charuco = _charuco_params_small2()
     marker = _marker_board_params()
     puzzleboard = _puzzleboard_params()
@@ -647,5 +656,5 @@ def test_an_invalid_corner_config_raises_value_error() -> None:
         lambda: ct.detect_puzzlepole(blank, params=pole),
         lambda: ct.diagnose_puzzlepole(blank, params=pole),
     ):
-        with pytest.raises(ValueError, match="threshold"):
+        with pytest.raises(ValueError, match=cause):
             detect()

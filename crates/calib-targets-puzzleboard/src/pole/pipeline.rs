@@ -57,7 +57,7 @@ impl PuzzlePoleDetector {
             params.pole.cell_size_mm,
         )?;
         let chessboard = ChessboardDetector::new(params.chessboard.clone())?;
-        params.chess.validate()?;
+        calib_targets_core::check_board_chess_config(&params.chess)?;
         let window = &params.decode;
         if window.min_circumference_span < MIN_CIRCUMFERENCE_SPAN
             || window.min_axial_span < MIN_AXIAL_SPAN

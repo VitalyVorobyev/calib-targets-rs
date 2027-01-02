@@ -129,7 +129,7 @@ impl MarkerBoardDetector {
         // expected_rows/cols hints. The marker circles supply the geometry
         // constraint.
         let chessboard_detector = ChessDetector::new(params.chessboard.clone())?;
-        params.chess.validate()?;
+        calib_targets_core::check_board_chess_config(&params.chess)?;
 
         Ok(Self {
             params,
