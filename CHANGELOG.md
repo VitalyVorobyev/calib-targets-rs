@@ -51,9 +51,10 @@ ABI moves to 7.0.0.
 
 ### Fixed
 
-- **C on macOS: a program linked against the release archive starts.** The library
-  named the build machine's path as its own, and the program stopped with "Library not
-  loaded".
+- **C on Linux and macOS: a program linked against the release archive no longer
+  depends on where the library was.** The library had no name of its own, so the
+  program looked for it at an absolute path: on macOS that of the build machine, where
+  it never started, on Linux that of the archive when the program was linked.
 
 ### Removed
 
