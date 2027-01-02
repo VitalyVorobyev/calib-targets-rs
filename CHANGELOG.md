@@ -9,6 +9,8 @@ see [Older releases](#older-releases) at the bottom for the index.
 
 ## Unreleased
 
+## 0.20.0 — 2027-01-02
+
 Moves to `chess-corners` 3.0. Detection results of the default configuration are
 unchanged, bit for bit, except for a few re-detected ChArUco corners. The corner
 config has four fields, and **a saved corner config has to be rewritten once, also if
