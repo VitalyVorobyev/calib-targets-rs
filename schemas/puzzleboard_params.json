@@ -327,7 +327,7 @@
       "type": "string"
     },
     "OrientationMethod": {
-      "description": "Method used to fit the two grid axes at a detected corner.\n\n`RingFit` is the default. `DiskFit` reads every pixel\naround the corner instead of 16 samples; it is more accurate and costs\nmore time.\n\nAll variants emit `axes[0]` and `axes[1]` under the same canonical\nconvention documented on `CornerDescriptor`:\n`axes[0].angle ∈ [0, π)`, `axes[1].angle ∈ (axes[0].angle,\naxes[0].angle + π)`, and the CCW arc `(axes[0], axes[1])` is a *dark*\nsector of the corner. Downstream consumers can therefore compare\n`axes[0]` slot parity between corners regardless of which method\nproduced them.",
+      "description": "Method used to fit the two grid axes at a detected corner.\n\n`DiskFit` reads every pixel around the corner, `RingFit`\n16 samples. `DiskFit` is more accurate and costs more time.\n\nAll variants emit `axes[0]` and `axes[1]` under the same canonical\nconvention documented on `CornerDescriptor`:\n`axes[0].angle ∈ [0, π)`, `axes[1].angle ∈ (axes[0].angle,\naxes[0].angle + π)`, and the CCW arc `(axes[0], axes[1])` is a *dark*\nsector of the corner. Downstream consumers can therefore compare\n`axes[0]` slot parity between corners regardless of which method\nproduced them.",
       "enum": [
         "ring_fit",
         "disk_fit"
@@ -335,7 +335,7 @@
       "oneOf": [
         {
           "const": "ring_fit",
-          "description": "Fit the parametric two-axis chessboard intensity model\n`I(φ) = μ + A·tanh(β·sin(φ−θ₁))·tanh(β·sin(φ−θ₂))` to 16\nring samples via Gauss-Newton seeded from the 2nd-harmonic\norientation. Suspicious local minima are retried from a small\ndeterministic seed grid over the same 16 samples. Each axis reports\nthe residual-scaled least-squares standard error of this fit\n(`AxisEstimate::fit_std_error`).\n\nThis is the **default** method: fast, and accurate enough to find a\nboard. Overexposed squares turn its axes by about 3°.",
+          "description": "Fit the parametric two-axis chessboard intensity model\n`I(φ) = μ + A·tanh(β·sin(φ−θ₁))·tanh(β·sin(φ−θ₂))` to 16\nring samples via Gauss-Newton seeded from the 2nd-harmonic\norientation. Suspicious local minima are retried from a small\ndeterministic seed grid over the same 16 samples. Each axis reports\nthe residual-scaled least-squares standard error of this fit\n(`AxisEstimate::fit_std_error`).\n\nIt is fast, and accurate enough to find a board. Overexposed squares\nturn its axes by about 3°.",
           "type": "string"
         },
         {
@@ -754,7 +754,7 @@
         "scale": "full",
         "threshold": 15.0
       },
-      "description": "ChESS corner front-end configuration for the main detection pass.\n\nDefaults to `default_chess_config`. Set its\n`scale` to detect on an enlarged copy when the\nsquares are small, or on a reduced one to save time on large frames;\ncorner positions are always in input-image pixels.\n\nEvery whole-image entry point runs this front-end over the input image\nto produce the corner cloud:\n`PuzzleBoardDetector::detect`,\n`PuzzleBoardDetector::detect_corners`,\nand the facade's `detect_puzzleboard` / `detect_puzzleboard_best`. The\n`*_with_corners` entry points consume an already-detected\n`&[ChessCorner]` and never read this field."
+      "description": "ChESS corner front-end configuration for the main detection pass.\n\nDefaults to `default_chess_config`. Set its\n`scale` to detect on an enlarged copy when the\nsquares are small, or on a reduced one to save time on large frames;\ncorner positions are always in input-image pixels.\n\nEvery whole-image entry point runs this front-end over the input image\nto produce the corner cloud:\n`PuzzleBoardDetector::detect`,\n`PuzzleBoardDetector::detect_corners`,\nand the facade's `detect_puzzleboard` / `detect_puzzleboard_best`. The\n`*_with_corners` entry points consume an already-detected\n`&[ChessCorner]` and only check that this field is valid."
     },
     "chessboard": {
       "$ref": "#/$defs/ChessboardParams",

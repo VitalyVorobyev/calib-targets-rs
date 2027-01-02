@@ -674,8 +674,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--manifest-name", default="manifest.json")
     parser.add_argument("--only", nargs="*", default=None, help="Optional image stems or filenames to render.")
     parser.add_argument("--variant-name", default=None, help="Optional suffix for output image directories.")
-    # Since chess-corners 1.0 the ChESS threshold is a single absolute floor
-    # on the raw response; the relative mode is Radon-only.
+    # The ChESS threshold is an absolute floor on the raw response.
     parser.add_argument("--chess-threshold", type=float, default=100.0)
     parser.add_argument("--min-corner-strength", type=float, default=0.0)
     parser.add_argument("--min-labeled-corners", type=int, default=8)

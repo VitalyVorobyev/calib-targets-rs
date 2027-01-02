@@ -65,8 +65,7 @@ approx = "0.5"
 assert_cmd = "2"
 axum = "0.8"
 cbindgen = "0.29"
-# TODO before the release: drop `git` and `rev`, and `allow-git` in deny.toml.
-chess-corners = { version = "3.0.0", git = "https://github.com/VitalyVorobyev/chess-corners-rs", rev = "daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9" }
+chess-corners = "3.0.0"
 clap = "4.5"
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support", "html_reports"] }
 delaunator = "1.0"

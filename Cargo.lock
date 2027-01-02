@@ -325,10 +325,8 @@ checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
 [[package]]
 name = "box-image-pyramid"
 version = "3.0.0"
-source = "git+https://github.com/VitalyVorobyev/chess-corners-rs?rev=daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9#daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9"
-dependencies = [
- "rayon",
-]
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c61a2fc72cbf6856318867dbba9ea12b7e917e6520687e7b4e6156101d461d3"
 
 [[package]]
 name = "bstr"
@@ -667,7 +665,8 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 [[package]]
 name = "chess-corners"
 version = "3.0.0"
-source = "git+https://github.com/VitalyVorobyev/chess-corners-rs?rev=daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9#daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6b72a993f230abda6bc072aaaead2dfaf672b9e7ae6bb1913f66b075a7680b5"
 dependencies = [
  "box-image-pyramid",
  "chess-corners-core",
@@ -680,7 +679,8 @@ dependencies = [
 [[package]]
 name = "chess-corners-core"
 version = "3.0.0"
-source = "git+https://github.com/VitalyVorobyev/chess-corners-rs?rev=daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9#daf6c4d4dc82b87ff9931ea1fa4594c79bac72d9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dcd3d9fb6f2e34c41f471876845728057af8e7e883177a6c5666489c8e34243e"
 dependencies = [
  "rayon",
  "schemars",
