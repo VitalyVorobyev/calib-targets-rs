@@ -192,7 +192,7 @@ const result = detect_marker_board(width, height, gray, default_chess_config(), 
 |---|---|---|
 | `width`, `height` | `number` | Image dimensions in pixels. |
 | `pixels` | `Uint8Array` | Row-major grayscale buffer, length `w*h`. Use `rgba_to_gray` to convert from canvas RGBA. |
-| `chess_cfg` | plain JS object | `default_chess_config()` with the fields you change; an omitted one has its default. |
+| `chess_cfg` | plain JS object | `default_chess_config()` with the fields you change; one that is omitted or `undefined` has its default. `null` in place of the config means the default. |
 | `params` | plain JS object | Per-detector shape; use `default_*_params(...)` and override. |
 | `configs` (sweep) | `params[]` | Array of configs tried in order by `detect_*_best`. |
 

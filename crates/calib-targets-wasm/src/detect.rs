@@ -2,7 +2,6 @@
 
 use calib_targets_charuco::CharucoParams;
 use calib_targets_chessboard::{ChessCorner, ChessboardParams};
-use calib_targets_core::ChessConfigInput;
 use calib_targets_marker::MarkerBoardParams;
 use calib_targets_puzzleboard::{PuzzleBoardParams, PuzzlePoleParams};
 use wasm_bindgen::prelude::*;
@@ -17,6 +16,8 @@ use crate::{
 
 /// Detect ChESS corners in a grayscale image.
 ///
+/// `chess_cfg` may be `null`, which means the default.
+///
 /// Returns an array of `{ position: [x, y], axes, strength }`.
 #[wasm_bindgen]
 pub fn detect_corners(
@@ -26,7 +27,7 @@ pub fn detect_corners(
     chess_cfg: JsValue,
 ) -> Result<JsValue, JsError> {
     let view = gray_view(pixels, width, height)?;
-    let cfg = from_js::<ChessConfigInput>(chess_cfg)?.into();
+    let cfg = resolve_chess_cfg(chess_cfg)?;
     let corners = calib_targets::detect::detect_corners(&view, &cfg)?;
     to_js(&corners)
 }

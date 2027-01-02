@@ -1,4 +1,5 @@
-// Smoke test of the built package: SIMD is in, a miss is `null`, a misuse throws an `Error`.
+// Smoke test of the built package: SIMD is in, a miss is `null`, a misuse throws an `Error`,
+// `undefined` counts as omitted.
 //
 // Usage, after `scripts/build-wasm.sh`:
 //   node crates/calib-targets-wasm/tests/smoke.mjs [pkg-dir]
@@ -67,8 +68,13 @@ const targets = {
 
 /** `run(pixels, chess)` calls one function; `miss` is its result on a blank image. */
 function check(name, miss, run) {
-  assert.deepEqual(miss(run(blank, chess)), miss(null), `${name}: a miss`);
-  for (const [pixels, config] of [[blank, badChess], [blank.subarray(1), chess]]) {
+  for (const config of [chess, null, undefined]) {
+    assert.deepEqual(miss(run(blank, config)), miss(null), `${name}: a miss`);
+  }
+  const misuses = [[blank, badChess], [blank.subarray(1), chess]];
+  // Corners alone do not need axes, a board does.
+  if (name !== "detect_corners") misuses.push([blank, { ...chess, orientation: null }]);
+  for (const [pixels, config] of misuses) {
     assert.throws(() => run(pixels, config), (e) => e instanceof Error, `${name}: a misuse`);
   }
 }
@@ -97,4 +103,39 @@ for (const [target, params] of Object.entries(targets)) {
     call(`diagnose_${target}_with_corners`)(width, height, px, [], { ...params, chess: cfg }));
 }
 
-console.log("smoke: SIMD, misses and errors checked");
+// A chessboard of 9 x 7 squares of 30 px, on which a config can be seen to work.
+const board = blank.map((_, at) => {
+  const [i, j] = [(at % width) - 25, Math.floor(at / width) - 15].map((v) => Math.floor(v / 30));
+  return i >= 0 && i < 9 && j >= 0 && j < 7 && (i + j) % 2 === 0 ? 20 : 230;
+});
+const find = (cfg) =>
+  wasm.detect_chessboard(width, height, board, cfg, chessboard);
+const corners = (cfg) => wasm.detect_corners(width, height, board, cfg);
+assert.equal(find(chess).corners.length, 48);
+assert.ok(corners({ ...chess, orientation: null }).length >= 48, "corners without axes");
+
+const other = {
+  threshold: 40,
+  scale: "double",
+  refiner: { saddle_point: { radius: 3, on_reject: "keep_center_of_mass" } },
+  orientation: "disk_fit",
+};
+assert.deepEqual(Object.keys(other).sort(), Object.keys(chess).sort(), "every key is tested");
+const bareRefiner = { saddle_point: { radius: 3, on_reject: undefined } };
+for (const [set, omitted] of [
+  ...Object.keys(other).map((key) => {
+    const { [key]: _, ...rest } = other;
+    return [{ ...other, [key]: undefined }, rest];
+  }),
+  [{ refiner: bareRefiner }, { refiner: { saddle_point: { radius: 3 } } }],
+]) {
+  assert.deepEqual(corners(set), corners(omitted), "undefined counts as omitted");
+  assert.deepEqual(find(set), find(omitted));
+  assert.ok(find(set));
+}
+for (const nothing of [null, undefined]) {
+  assert.deepEqual(corners(nothing), corners(chess), `${nothing} means the default`);
+  assert.deepEqual(find(nothing), find(chess));
+}
+
+console.log("smoke: SIMD, misses, errors and omitted keys checked");

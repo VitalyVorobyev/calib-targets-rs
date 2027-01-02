@@ -481,9 +481,9 @@ export type ImageRefiner = { saddle_point: SaddlePoint };
 export type OrientationMethod = "ring_fit" | "disk_fit";
 
 /**
- * Corner detector configuration (Rust `DetectorConfig`). An omitted key has its
- * `default_chess_config()` value. To omit one, leave it out of the object: a key
- * set to `undefined` reads as `null`.
+ * Corner detector configuration (Rust `DetectorConfig`). An omitted key, or one
+ * that is `undefined`, has its `default_chess_config()` value. So has every key
+ * when a function gets `null` in place of the config.
  */
 export interface ChessConfig {
   /**
@@ -495,8 +495,8 @@ export interface ChessConfig {
   /** `null` keeps every corner at the center of mass of the response. */
   refiner?: ImageRefiner | null;
   /**
-   * `null` skips the axis fit. The board detectors need the axes and find
-   * nothing without them.
+   * `null` skips the axis fit. Only `detect_corners` accepts it: without the
+   * axes no board can be found, so every other function throws.
    */
   orientation?: OrientationMethod | null;
 }

@@ -18,14 +18,40 @@ pub use print::*;
 
 use calib_targets::detect::DetectError;
 use calib_targets_core::{ChessConfigInput, DetectorConfig, GrayImageView};
+use js_sys::{Array, Object, Reflect, Symbol};
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
+/// Read a parameter. At any depth, a key that holds `undefined` counts as
+/// omitted, and so does a `null` in place of a corner config (the `chess` key):
+/// `serde_wasm_bindgen` alone reads `undefined` as `null`, which has a meaning
+/// of its own for some keys.
 pub(crate) fn from_js<T: serde::de::DeserializeOwned>(val: JsValue) -> Result<T, JsError> {
-    serde_wasm_bindgen::from_value(val).map_err(|e| JsError::new(&e.to_string()))
+    serde_wasm_bindgen::from_value(without_omitted(val)).map_err(|e| JsError::new(&e.to_string()))
+}
+
+fn without_omitted(val: JsValue) -> JsValue {
+    if Array::is_array(&val) {
+        let items = Array::from(&val);
+        return items.iter().map(without_omitted).collect::<Array>().into();
+    }
+    // Something iterable, such as a typed array, is a value, not a set of keys.
+    if !val.is_object() || Reflect::has(&val, &Symbol::iterator()).unwrap_or(true) {
+        return val;
+    }
+    let kept = Array::new();
+    for entry in Object::entries(val.unchecked_ref()).iter() {
+        let entry: Array = entry.unchecked_into();
+        let (key, item) = (entry.get(0), entry.get(1));
+        if !(item.is_undefined() || item.is_null() && key == "chess") {
+            kept.push(&Array::of2(&key, &without_omitted(item)));
+        }
+    }
+    Object::from_entries(&kept).map_or(val, JsValue::from)
 }
 
 /// Serialize a Rust value into the plain JS shape `typescript-extras.d.ts`
