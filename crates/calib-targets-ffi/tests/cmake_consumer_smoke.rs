@@ -1,13 +1,13 @@
 #[path = "support/cmake.rs"]
 mod cmake_support;
-#[path = "support/native.rs"]
-mod native_support;
 mod support;
 
+use std::fs;
 use std::process::Command;
 
-use cmake_support::{build_cmake_example, cmake_executable_path, configure_cmake_example};
-use native_support::{dylib_env_var, prepend_search_path};
+use cmake_support::{
+    build_cmake_example, cmake_executable_path, configure_cmake_example, consumer_command,
+};
 use support::{
     build_ffi_cdylib_with_profile, cargo_program, crate_root, find_program, run_command, temp_dir,
     testdata_path, workspace_root, write_binary_pgm,
@@ -60,6 +60,9 @@ fn staged_cmake_consumer_builds_and_runs() {
         staged_config.display()
     );
 
+    // The package has to work without the build it was made from.
+    fs::remove_dir_all(&cargo_target_dir).expect("remove the build copy of the library");
+
     configure_cmake_example(
         &cmake,
         &example_dir,
@@ -75,12 +78,8 @@ fn staged_cmake_consumer_builds_and_runs() {
     );
     let executable = cmake_executable_path(&cmake_build_dir, "chessboard_cmake_consumer", "debug");
 
-    let dylib_env = prepend_search_path(dylib_env_var(), &package_prefix.join("lib"));
-
     run_command(
-        Command::new(&executable)
-            .arg(&pgm_path)
-            .env(dylib_env_var(), &dylib_env),
+        consumer_command(&executable, &package_prefix.join("lib")).arg(&pgm_path),
         "run CMake consumer example",
     );
 }

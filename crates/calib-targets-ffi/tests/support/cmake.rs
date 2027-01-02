@@ -1,3 +1,4 @@
+use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -53,4 +54,26 @@ pub fn build_cmake_example(cmake: &str, build_dir: &Path, profile: &str, context
             .arg(cmake_config_for_profile(profile)),
         context,
     );
+}
+
+/// The command that runs a consumer as a user would: without the library search
+/// paths that cargo sets for a test, and on Windows with `package_lib_dir` on
+/// `PATH`, as the quickstart says.
+pub fn consumer_command(executable: &Path, package_lib_dir: &Path) -> Command {
+    let mut command = Command::new(executable);
+    for var in [
+        "LD_LIBRARY_PATH",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_FALLBACK_LIBRARY_PATH",
+    ] {
+        command.env_remove(var);
+    }
+    if cfg!(windows) {
+        let mut paths = vec![package_lib_dir.to_path_buf()];
+        if let Some(existing) = env::var_os("PATH") {
+            paths.extend(env::split_paths(&existing));
+        }
+        command.env("PATH", env::join_paths(paths).expect("join PATH"));
+    }
+    command
 }

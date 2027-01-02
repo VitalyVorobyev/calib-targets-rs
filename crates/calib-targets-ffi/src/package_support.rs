@@ -8,6 +8,7 @@ use std::fs::File;
 #[cfg(feature = "package-archive")]
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 #[cfg(feature = "package-archive")]
 use std::time::{SystemTime, UNIX_EPOCH};
 #[cfg(feature = "package-archive")]
@@ -73,10 +74,12 @@ pub fn stage_package(args: &StageArgs) -> Result<(), String> {
         &include_dir.join("calib_targets_ffi.hpp"),
         &staged_include_dir.join("calib_targets_ffi.hpp"),
     )?;
-    copy_file(
-        &shared_library_path,
-        &staged_lib_dir.join(shared_library_filename),
-    )?;
+    let staged_library = staged_lib_dir.join(shared_library_filename);
+    copy_file(&shared_library_path, &staged_library)?;
+    if cfg!(target_os = "macos") {
+        let install_name = format!("@rpath/{shared_library_filename}");
+        set_install_name(&staged_library, &install_name)?;
+    }
 
     if let Some(import_library_filename) = import_library_filename.as_deref() {
         copy_file(
@@ -254,6 +257,27 @@ fn copy_file(src: &Path, dst: &Path) -> Result<(), String> {
     fs::copy(src, dst)
         .map(|_| ())
         .map_err(|err| format!("copy {} -> {}: {err}", src.display(), dst.display()))
+}
+
+/// Sets the name under which a program linked against `library` looks for it.
+/// Cargo writes the absolute path of the build directory there, which exists on
+/// no other machine.
+fn set_install_name(library: &Path, install_name: &str) -> Result<(), String> {
+    // `install_name_tool` also renews the ad hoc signature of the linker.
+    let output = Command::new("install_name_tool")
+        .args(["-id", install_name])
+        .arg(library)
+        .output()
+        .map_err(|err| format!("run install_name_tool: {err}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "set the install name of {}: {}",
+            library.display(),
+            String::from_utf8_lossy(&output.stderr)
+        ))
+    }
 }
 
 fn render_config_template(

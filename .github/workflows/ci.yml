@@ -55,7 +55,7 @@ jobs:
 
       - name: CMake consumer smoke
         if: matrix.toolchain == 'stable'
-        run: cargo test -p calib-targets-ffi --test cmake_consumer_smoke -- --nocapture
+        run: cargo test -p calib-targets-ffi --test cmake_consumer_smoke -- --ignored --nocapture
 
       # Every crate has off-by-default features, and until 0.14.0 nothing built
       # them: `--all-targets` above compiles default features only, and the
