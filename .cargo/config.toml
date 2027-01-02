@@ -5,3 +5,10 @@ bench-check   = "run --release -p calib-targets-bench --bin bench -- check"
 bench-bless   = "run --release -p calib-targets-bench --bin bench -- bless"
 bench-preview = "run --release -p calib-targets-bench --bin bench -- preview"
 studio        = "run --release -p calib-targets-studio --"
+
+# The npm package. WebAssembly SIMD makes a detection about 1.4 times (ChArUco)
+# to 2.9 times (chessboard) as fast, with identical results, and needs the
+# browser versions in the package README. Any RUSTFLAGS in the environment, even
+# an empty one, replaces this; the smoke test of the WASM crate fails then.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

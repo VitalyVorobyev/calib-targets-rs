@@ -212,6 +212,9 @@ jobs:
           test -f demo/pkg/calib_targets_wasm.d.ts
           ls -lh demo/pkg/calib_targets_wasm_bg.wasm
 
+      - name: Smoke test (SIMD, null on a miss, Error on a misuse)
+        run: node crates/calib-targets-wasm/tests/smoke.mjs
+
       - name: Hand-written TypeScript shapes agree with the schemas
         run: node crates/calib-targets-wasm/tests/check-schema-keys.mjs
 
