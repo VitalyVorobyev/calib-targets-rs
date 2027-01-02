@@ -1,9 +1,8 @@
-# calib-targets 0.19.1
+# calib-targets 0.19.2
 
-Moves to `chess-corners` 2.4. Detection results are unchanged. The corner settings
-and the position covariance that `chess-corners` 3.0 removes are now deprecated; the
-header says which value to set instead. See the
-[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0191--2027-01-01).
+ChArUco boards could get wrong corner ids, above all those with squares below 12 px. If
+you detect ChArUco boards, update. The API is unchanged. See the
+[workspace changelog](https://github.com/VitalyVorobyev/calib-targets-rs/blob/main/CHANGELOG.md#0192--2027-01-02).
 
 ## Native C API archives
 
@@ -20,7 +19,7 @@ version, not the workspace version.
 
 ## ABI 6.0.5
 
-Workspace 0.19.1 ships the 6.0.5 native ABI, as 0.18.2 and 0.19.0 did, with no
+Workspace 0.19.2 ships the 6.0.5 native ABI, as every release since 0.18.2 did, with no
 type, layout or symbol change since 6.0.0: a caller built against 6.0.0–6.0.4 links
 and runs unchanged. A caller
 built against 5.x or earlier must relink and rebuild every caller-allocated

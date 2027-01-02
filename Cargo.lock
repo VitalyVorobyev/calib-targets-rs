@@ -380,7 +380,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "calib-targets"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "assert_cmd",
  "calib-targets-aruco",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-aruco"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets-chessboard",
  "calib-targets-core",
@@ -424,7 +424,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-bench"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets",
  "calib-targets-chessboard",
@@ -444,7 +444,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-charuco"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets",
  "calib-targets-aruco",
@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-chessboard"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "approx",
  "calib-targets",
@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-core"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "chess-corners",
  "libm",
@@ -516,7 +516,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-marker"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets-chessboard",
  "calib-targets-core",
@@ -534,7 +534,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-print"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets-aruco",
  "calib-targets-charuco",
@@ -551,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-puzzleboard"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets",
  "calib-targets-chessboard",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-py"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets",
  "chess-corners",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-studio"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "axum",
  "calib-targets",
@@ -606,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "calib-targets-wasm"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "calib-targets",
  "calib-targets-aruco",
