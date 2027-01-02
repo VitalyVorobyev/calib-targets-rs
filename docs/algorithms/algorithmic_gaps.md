@@ -459,6 +459,26 @@ threshold that lets the same evidence through.
   45° turn) are first-order magnitudes; a second-order criterion (line
   spacing smoothness) would generalize better.
 
+### Gap 35 — Accepting codes: three follow-ups of the ChArUco chance gate — **open, measured**
+
+Measured on rendered boards with squares of 8 to 28 px, like the gate itself
+(`crates/calib-targets-bench/tests/charuco_wrong_ids.rs`).
+
+- **The margin gate mostly costs recall.** Behind the chance gate it refused 171
+  placements on images of the right board, all of them right, and 3 on images of
+  another board of the same dictionary. Try a smaller `alignment_min_margin`, with zero
+  wrong ids as the condition.
+- **The ArUco scan still reads 3×3 pixels per bit** (`scan/mod.rs`). Reading the printed
+  area, as `sample_cell` does, raised the right reads at Hamming distance 0 from 759 to
+  7789 on 720 boards, with fewer wrong ones. At distance 1, plain black squares
+  taken for markers rose from 2086 to 4793, and wrong ids rose below 12 px. It needs a
+  test for codes with few white bits first.
+- **PuzzleBoard states no error probability.** On the smallest window of 7 corners its
+  gates accept 0.56 % of random codes that repeat with period 3, and 0.01 % at 9 corners.
+  The Chernoff bound of the ChArUco gate would apply here too.
+
+---
+
 ## Architectural-direction summary
 
 The next architectural move is the **distortion-recall** line: recovering

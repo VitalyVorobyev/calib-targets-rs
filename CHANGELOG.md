@@ -51,6 +51,42 @@ ABI moves to 7.0.0.
   PuzzlePole, which had nothing else. To weight corners, use one constant.
 - **Breaking: the Radon detector and every corner setting deprecated in 0.19.1.**
 
+## 0.19.2 — 2027-01-02
+
+ChArUco boards could get wrong corner ids. If you detect ChArUco boards, update. The
+API is unchanged.
+
+### Fixed
+
+- **ChArUco: small board fragments no longer get wrong corner ids.** Until now the
+  detector could return wrong ids without any sign of it. It accepted a placement
+  that was only as good as the best chance match to expect among all those tried,
+  so a fragment with one to three readable cells could land anywhere on the board,
+  and plain black squares passed for markers. On rendered boards with
+  squares of 8 to 28 px this happened in 0.9 % of the detections, and in 6 % of
+  those with squares below 12 px. Images without the configured board could return
+  ids too.
+
+  A placement is now accepted only if a board with random codes would match the
+  same cells as well with probability below one in a million. On the same images
+  no id is wrong. The cost: 3 % of the images that decoded correctly before return
+  nothing now, mostly those with squares below 20 px, and a fragment that shows a
+  single 4×4 marker never gets ids. There is no setting for this.
+
+  Another board of the same dictionary can still be labelled if the visible part
+  also occurs on the configured one: use different dictionaries or id ranges for
+  boards that share a scene.
+
+  In the diagnostics, `evidence_at_chance` keeps its fields; `chance_level` is now
+  the evidence that this test asks for.
+
+### Changed
+
+- **ChArUco: each marker bit is read over its own printed area** instead of 3×3
+  pixels, so boards with small squares decode more often: on the same images 26 %
+  more detections and 24 % more corners. `sample_cell` of `calib-targets-aruco`
+  reads this way too; the ArUco scan functions are unchanged.
+
 ## 0.19.1 — 2027-01-01
 
 Moves to `chess-corners` 2.4. Detection results of the default configuration are
