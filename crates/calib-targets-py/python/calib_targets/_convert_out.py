@@ -46,6 +46,34 @@ def _ensure_mapping(value: Any, ctx: str) -> Mapping[str, Any]:
     return out
 
 
+#: Keys that results saved before 0.20 have and nothing reads any more:
+#: ``quality`` of a PuzzlePole detection, the others of corners and qualities.
+_REMOVED_KEYS = frozenset(
+    {
+        "position_covariance",
+        "noise_sigma",
+        "covariance_coverage",
+        "median_sigma_px",
+        "p95_sigma_px",
+        "variance_factor_count",
+        "variance_factor",
+        "quality",
+    }
+)
+_REMOVED_KEYS_GUIDE = (
+    "https://vitalyvorobyev.github.io/calib-targets-rs/book/migration.html"
+    "#the-position-covariance"
+)
+
+
+def _holds_nothing(value: Any) -> bool:
+    """Whether a removed key says that nothing was measured: ``None``, a count or
+    share of ``0``, or a mapping of these."""
+    if isinstance(value, Mapping):
+        return all(_holds_nothing(item) for item in value.values())
+    return value is None or value == 0
+
+
 def _validate_keys(
     data: Mapping[str, Any],
     *,
@@ -57,7 +85,14 @@ def _validate_keys(
     required_set = set(required)
     keys = set(data.keys())
 
-    unknown = sorted(keys - allowed_set)
+    removed = (keys & _REMOVED_KEYS) - allowed_set
+    lost = sorted(key for key in removed if not _holds_nothing(data[key]))
+    if lost:
+        raise ValueError(
+            f"{ctx}: {lost} hold values that 0.20 no longer has; delete the keys or "
+            f"detect again, see {_REMOVED_KEYS_GUIDE}"
+        )
+    unknown = sorted(keys - allowed_set - removed)
     if unknown:
         valid = sorted(allowed_set)
         raise ValueError(f"{ctx}: unknown keys {unknown}; valid keys: {valid}")

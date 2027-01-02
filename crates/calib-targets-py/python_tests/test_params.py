@@ -377,6 +377,38 @@ def test_result_from_dict_rejects_unknown_keys() -> None:
         calib_targets.ChessboardDetectionResult.from_dict(bad)
 
 
+#: What ``to_dict()`` of 0.19.2 gave for one image of each target, cut to two
+#: corners and one marker. ``with_covariance`` is a chessboard found with
+#: ``Uncertainty.propagated``, the others with the default config.
+SAVED_BY_0_19 = json.loads(
+    (Path(__file__).parent / "results_0_19_2.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("name", sorted(SAVED_BY_0_19.keys() - {"with_covariance"}))
+def test_a_result_saved_by_0_19_can_be_read(name: str) -> None:
+    saved = SAVED_BY_0_19[name]
+    result = getattr(calib_targets, name).from_dict(saved).to_dict()
+
+    for old, new in zip(saved["corners"], result["corners"], strict=True):
+        assert old.pop("position_covariance") is None
+        assert new == old
+    quality = result.pop("quality", {})
+    assert quality.items() <= saved.pop("quality").items()
+    assert {**result, "corners": None} == {**saved, "corners": None}
+
+
+def test_a_removed_key_that_holds_a_value_is_named() -> None:
+    saved = SAVED_BY_0_19["with_covariance"]
+    read = calib_targets.ChessboardDetectionResult.from_dict
+    with pytest.raises(ValueError, match="'position_covariance'.*migration.html"):
+        read(saved)
+    for corner in saved["corners"]:
+        del corner["position_covariance"]
+    with pytest.raises(ValueError, match="'noise_sigma'.*'variance_factor'"):
+        read(saved)
+
+
 def test_grid_transform_rejects_unknown_lattice() -> None:
     with pytest.raises(ValueError, match="square.*hex"):
         calib_targets.GridTransform.from_dict(
