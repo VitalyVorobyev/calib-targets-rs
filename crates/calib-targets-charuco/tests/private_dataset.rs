@@ -83,7 +83,7 @@ fn smoke_flagship_snap_0_detects() {
 
     let chess_cfg = default_chess_config();
     let view = gray_view(&snap);
-    let corners = detect_corners(&view, &chess_cfg);
+    let corners = detect_corners(&view, &chess_cfg).unwrap();
 
     let params = CharucoParams::for_board(spec);
     let detector = CharucoDetector::new(params).expect("detector");
@@ -139,7 +139,7 @@ fn run_flagship_sweep() -> Option<(usize, usize, usize)> {
             frames += 1;
             let snap = extract_snap(&img, snap_idx);
             let view = gray_view(&snap);
-            let corners = detect_corners(&view, &chess_cfg);
+            let corners = detect_corners(&view, &chess_cfg).unwrap();
             let (result, diagnostics) = detector.diagnose_with_corners(&view, &corners);
             if result.is_ok() {
                 detected += 1;
@@ -198,7 +198,7 @@ fn smoke_apriltag_image_does_not_panic() {
 
     let chess_cfg = default_chess_config();
     let view = gray_view(&snap);
-    let corners = detect_corners(&view, &chess_cfg);
+    let corners = detect_corners(&view, &chess_cfg).unwrap();
 
     // Board-level matcher path (the sole matcher): soft-bit log-likelihood
     // with the default κ=36 slope recovers an alignment even when a hard
@@ -284,7 +284,7 @@ fn assert_reviewed_false_corners_rejected() {
             .to_luma8();
         let snap = extract_snap(&img, snap_idx);
         let view = gray_view(&snap);
-        let corners = detect_corners(&view, &chess_cfg);
+        let corners = detect_corners(&view, &chess_cfg).unwrap();
         let Ok(result) = detector.detect_with_corners(&view, &corners) else {
             // A missing detection trivially carries no false corner.
             continue;

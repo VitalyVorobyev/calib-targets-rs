@@ -108,7 +108,7 @@ fn charuco_detect_matches_detect_with_corners() {
     let view = gray_view(&img);
 
     let via_detect = detector.detect(&view);
-    let corners = detector.detect_corners(&view);
+    let corners = detector.detect_corners(&view).unwrap();
     let via_corners = detector.detect_with_corners(&view, &corners);
 
     assert!(
@@ -155,7 +155,7 @@ fn puzzleboard_detect_matches_detect_with_corners() {
     let view = gray_view(&img);
 
     let via_detect = detector.detect(&view);
-    let corners = detector.detect_corners(&view);
+    let corners = detector.detect_corners(&view).unwrap();
     let via_corners = detector.detect_with_corners(&view, &corners);
 
     assert!(
@@ -202,7 +202,7 @@ fn marker_board_detect_matches_detect_with_corners() {
     let view = gray_view(&img);
 
     let via_detect = detector.detect(&view);
-    let corners = detector.detect_corners(&view);
+    let corners = detector.detect_corners(&view).unwrap();
     let via_corners = detector.detect_with_corners(&view, &corners);
 
     assert!(

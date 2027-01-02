@@ -126,8 +126,8 @@ here.
 - Best-component choice: `is_better_component_decode` for PuzzleBoard,
   `corners.len()` for pole. PuzzleBoard and marker build diagnostics on the hot
   path and drop them; ChArUco uses a zero-cost sink.
-- Chessboard "detect corners → run detector → attach noise" is written in the
-  facade (×3), WASM, FFI (×2) and the bench.
+- Chessboard "detect corners → run detector" is written in the facade (×3),
+  FFI (×2) and the bench.
 - **Fix.** `ChessboardDetection::labeled_corners`, drop the
   `inliers` parameters, one `decode_edges` shared by planar and pole, a
   diagnostics sink everywhere, `ChessboardDetector::detect_image`.

@@ -18,7 +18,7 @@ pub struct CharucoParams {
     /// corner positions are always in input-image pixels.
     ///
     /// This is the *main* detection pass; the local re-detection of individual
-    /// suspicious corners runs on separate, internal fixed defaults.
+    /// suspicious corners runs at full resolution with the same refiner.
     ///
     /// Every whole-image entry point runs this front-end over the input image
     /// to produce the corner cloud:
@@ -26,7 +26,7 @@ pub struct CharucoParams {
     /// [`CharucoDetector::detect_corners`](crate::CharucoDetector::detect_corners),
     /// and the facade's `detect_charuco` / `detect_charuco_best`. The
     /// `*_with_corners` entry points consume an already-detected
-    /// `&[ChessCorner]` and never read this field.
+    /// `&[ChessCorner]` and use only the refiner.
     #[serde(
         default = "default_chess_config",
         deserialize_with = "ChessConfigInput::deserialize_config"
@@ -239,18 +239,11 @@ fn default_cell_weight_border_threshold() -> f32 {
 /// should be, and the axes are not fitted, because nobody reads them here. It
 /// always runs at full resolution.
 pub(crate) fn redetect_params(front_end: &DetectorConfig) -> DetectorConfig {
-    let default = default_chess_config()
+    let mut cfg = default_chess_config()
         .with_threshold(0.0)
         .without_orientation();
-    let mut cfg = default;
     cfg.refiner = front_end.refiner;
-    // A refiner the detector refuses never placed a corner: these ones came from
-    // the caller, and the workspace default re-detects them.
-    if cfg.validate().is_ok() {
-        cfg
-    } else {
-        default
-    }
+    cfg
 }
 
 impl CharucoParams {
@@ -384,16 +377,6 @@ mod tests {
             assert_eq!(cfg.scale, SearchScale::Full);
             assert!(cfg.orientation.is_none());
         }
-    }
-
-    #[test]
-    fn redetect_params_fall_back_when_the_refiner_is_invalid() {
-        let front_end = default_chess_config().with_refiner(SaddlePoint::new(0));
-        assert!(front_end.validate().is_err());
-        assert_eq!(
-            redetect_params(&front_end),
-            redetect_params(&default_chess_config())
-        );
     }
 
     #[test]

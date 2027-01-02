@@ -173,7 +173,7 @@ pub struct MarkerBoardParams {
     /// [`MarkerBoardDetector::detect_corners`](crate::MarkerBoardDetector::detect_corners),
     /// and the facade's `detect_marker_board` / `detect_marker_board_best`. The
     /// `*_with_corners` entry points consume an already-detected
-    /// `&[ChessCorner]` and never read this field.
+    /// `&[ChessCorner]` and only check that this field is valid.
     #[serde(
         default = "default_chess_config",
         deserialize_with = "ChessConfigInput::deserialize_config"

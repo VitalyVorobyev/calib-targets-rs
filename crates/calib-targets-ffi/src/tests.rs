@@ -820,3 +820,12 @@ fn puzzleboard_diagnostics_json_is_well_formed() {
 
     unsafe { ct_puzzleboard_detector_destroy(detector) };
 }
+
+#[test]
+fn diagnostics_need_a_detection_that_ran() {
+    use crate::error::fail_unless_missed;
+    assert!(fail_unless_missed(Ok(())).is_ok());
+    assert!(fail_unless_missed::<()>(Err(FfiError::not_found("no board"))).is_ok());
+    let err = fail_unless_missed::<()>(Err(FfiError::config_error("bad"))).unwrap_err();
+    assert_eq!(err.status, ct_status_t::CT_STATUS_CONFIG_ERROR);
+}

@@ -56,7 +56,7 @@ fn main() {
 
     let pixels = vec![0u8; 16 * 16];
     let img = detect::gray_view_from_slice(16, 16, &pixels).expect("valid gray view");
-    let _ = detect::detect_corners(&img, &cfg);
+    let _ = detect::detect_corners(&img, &cfg).unwrap();
 }
 "#,
     );

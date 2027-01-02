@@ -22,15 +22,15 @@ fn cached_corners<'cache>(
     img: &core::GrayImageView<'_>,
     chess_cfg: &DetectorConfig,
     cache: &'cache mut Vec<(DetectorConfig, Vec<ChessCorner>)>,
-) -> &'cache [ChessCorner] {
+) -> Result<&'cache [ChessCorner], DetectError> {
     let idx = match cache.iter().position(|(cfg, _)| cfg == chess_cfg) {
         Some(idx) => idx,
         None => {
-            cache.push((*chess_cfg, chessboard::detect_corners(img, chess_cfg)));
+            cache.push((*chess_cfg, chessboard::detect_corners(img, chess_cfg)?));
             cache.len() - 1
         }
     };
-    &cache[idx].1
+    Ok(&cache[idx].1)
 }
 
 // `default_chess_config` is defined in `calib-targets-core` so every
@@ -110,13 +110,13 @@ pub fn detect_chessboard_best(
     chess_cfg: &DetectorConfig,
     param_configs: &[chessboard::ChessboardParams],
 ) -> Result<chessboard::ChessboardDetection, DetectError> {
-    let mut corners: Option<Vec<ChessCorner>> = None;
+    let mut corner_cache: Vec<(DetectorConfig, Vec<ChessCorner>)> = Vec::new();
     sweep_best(
         "detect_chessboard_best",
         param_configs,
         |params| {
             let detector = chessboard::ChessboardDetector::new(params.clone())?;
-            let corners = corners.get_or_insert_with(|| chessboard::detect_corners(img, chess_cfg));
+            let corners = cached_corners(img, chess_cfg, &mut corner_cache)?;
             detector.detect(corners).ok_or(DetectError::NoDetection {
                 target: core::TargetKind::Chessboard,
             })
@@ -146,7 +146,7 @@ pub fn detect_charuco_best(
         configs,
         |params| {
             let detector = charuco::CharucoDetector::new(params.clone())?;
-            let corners = cached_corners(img, &params.chess, &mut corner_cache);
+            let corners = cached_corners(img, &params.chess, &mut corner_cache)?;
             Ok(detector.detect_with_corners(img, corners)?)
         },
         charuco_score,
@@ -177,7 +177,7 @@ pub fn detect_puzzleboard_best(
         configs,
         |params| {
             let detector = puzzleboard::PuzzleBoardDetector::new(params.clone())?;
-            let corners = cached_corners(img, &params.chess, &mut corner_cache);
+            let corners = cached_corners(img, &params.chess, &mut corner_cache)?;
             Ok(detector.detect_with_corners(img, corners)?)
         },
         |r| (r.corners.len(), TotalF32(r.decode.mean_confidence)),
@@ -203,7 +203,7 @@ pub fn detect_puzzlepole_best(
         configs,
         |params| {
             let detector = puzzleboard::PuzzlePoleDetector::new(params.clone())?;
-            let corners = cached_corners(img, &params.chess, &mut corner_cache);
+            let corners = cached_corners(img, &params.chess, &mut corner_cache)?;
             Ok(detector.detect_with_corners(img, corners)?)
         },
         |r| (r.corners.len(), TotalF32(r.decode.mean_confidence)),
@@ -241,7 +241,7 @@ pub fn detect_marker_board_best(
         configs,
         |params| {
             let detector = marker::MarkerBoardDetector::new(params.clone())?;
-            let corners = cached_corners(img, &params.chess, &mut corner_cache);
+            let corners = cached_corners(img, &params.chess, &mut corner_cache)?;
             Ok(detector.detect_with_corners(img, corners)?)
         },
         |r| r.corners.len(),

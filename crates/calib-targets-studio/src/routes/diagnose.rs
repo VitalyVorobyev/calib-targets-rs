@@ -54,7 +54,8 @@ pub async fn diagnose(
     let value = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, ApiError> {
         let img = load_entry_image(&abs)?;
         let fed = calib_targets_bench::runner::fed_image(&img, &entry, k)?;
-        let corners = detect_corners(&gray_view(&fed), &chess_cfg);
+        let corners = detect_corners(&gray_view(&fed), &chess_cfg)
+            .map_err(|e| ApiError::Internal(e.to_string()))?;
         let diagnosis = diagnose_topological(&params, &corners);
         Ok(json!({ "kind": "topological", "diagnosis": diagnosis }))
     })

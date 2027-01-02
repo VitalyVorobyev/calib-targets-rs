@@ -83,11 +83,12 @@ pub(crate) struct Redetector {
 }
 
 impl Redetector {
-    /// `front_end` is the config the frame's corners were detected with.
+    /// `front_end` is the config the frame's corners were detected with, which
+    /// [`CharucoDetector::new`](crate::CharucoDetector::new) has validated.
     pub(crate) fn new(front_end: &DetectorConfig) -> Self {
         Self {
             detector: Detector::new(redetect_params(front_end))
-                .expect("internal corner-redetect config is always valid"),
+                .expect("the refiner of a validated config is valid"),
         }
     }
 

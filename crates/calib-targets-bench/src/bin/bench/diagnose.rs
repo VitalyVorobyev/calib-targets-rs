@@ -71,7 +71,8 @@ pub(crate) fn cmd_diagnose(args: DiagnoseArgs) -> ExitCode {
 
     let mut chess_cfg = default_chess_config();
     chess_cfg.orientation = Some(args.orientation.into());
-    let corners = detect_corners(&gray_view(&upscaled), &chess_cfg);
+    let corners = detect_corners(&gray_view(&upscaled), &chess_cfg)
+        .expect("the built-in corner config is valid");
     // The topological builder is the only builder; always run its diagnosis.
     let _ = (sub_idx, base_path);
     diagnose_topological(&args, &upscaled, &corners)

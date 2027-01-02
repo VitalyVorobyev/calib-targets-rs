@@ -48,7 +48,7 @@ fn puzzleboard_corners_pass_check_consistency_square_lattice() {
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
     // 2) Detect ChESS corners and feed into the puzzleboard detector.
-    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     let board_spec = PuzzleBoardSpec::with_origin(
         spec.rows,

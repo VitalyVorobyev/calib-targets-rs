@@ -35,8 +35,9 @@ use crate::convert::{
     chessboard_params_default_values, convert_charuco_detector_params, convert_chess_config,
     convert_chessboard_params, convert_marker_board_params, convert_puzzleboard_params,
     detection_quality_to_ffi, labeled_corner_to_ffi, map_charuco_create_error,
-    map_charuco_detect_error, map_marker_board_detect_error, map_puzzleboard_create_error,
-    map_puzzleboard_detect_error, marker_detection_to_ffi, option_f32_to_ffi,
+    map_charuco_detect_error, map_corner_error, map_marker_board_detect_error,
+    map_puzzleboard_create_error, map_puzzleboard_detect_error, marker_detection_to_ffi,
+    option_f32_to_ffi,
 };
 use crate::error::{last_error_bytes, panic_message, set_last_error_message, FfiError, FfiResult};
 
@@ -130,8 +131,8 @@ impl<'a> PreparedGrayImage<'a> {
         })
     }
 
-    fn detect_corners(&self, chess: &DetectorConfig) -> Vec<calib_targets::ChessCorner> {
-        calib_targets::chessboard::detect_corners(&self.view(), chess)
+    fn detect_corners(&self, chess: &DetectorConfig) -> FfiResult<Vec<calib_targets::ChessCorner>> {
+        calib_targets::chessboard::detect_corners(&self.view(), chess).map_err(map_corner_error)
     }
 
     fn view(&self) -> GrayImageView<'_> {

@@ -98,7 +98,7 @@ fn detect_one(
 
     let chess_cfg = default_chess_config();
     let view = gray_view(image);
-    let corners = detect_corners(&view, &chess_cfg);
+    let corners = detect_corners(&view, &chess_cfg).unwrap();
     detector.detect_with_corners(&view, &corners).ok()
 }
 

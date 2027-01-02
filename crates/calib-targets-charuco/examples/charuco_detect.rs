@@ -10,7 +10,9 @@ use calib_targets_charuco::{
 use calib_targets_chessboard::ChessCorner as Corner;
 use calib_targets_chessboard::ChessboardParams;
 use calib_targets_core::io::{self, IoError};
-use calib_targets_core::{default_chess_config, GrayImageView, GridAlignment, TargetDetection};
+use calib_targets_core::{
+    default_chess_config, ChessError, GrayImageView, GridAlignment, TargetDetection,
+};
 use image::ImageReader;
 use serde::{Deserialize, Serialize};
 
@@ -168,7 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     log_detector_params(&params);
 
     let src_view = make_view(&img);
-    let target_corners = detect_corners(&src_view);
+    let target_corners = detect_corners(&src_view)?;
     log_corner_stats(&target_corners, &params);
 
     let detector = CharucoDetector::new(params.clone())?;
@@ -206,7 +208,7 @@ fn load_image(path: &Path) -> Result<image::GrayImage, Box<dyn std::error::Error
 }
 
 /// Run the shared ChESS front-end with the workspace default config.
-fn detect_corners(image: &GrayImageView<'_>) -> Vec<Corner> {
+fn detect_corners(image: &GrayImageView<'_>) -> Result<Vec<Corner>, ChessError> {
     let chess_cfg = default_chess_config();
     debug!(
         "Running ChESS corner scan with threshold={:?}",

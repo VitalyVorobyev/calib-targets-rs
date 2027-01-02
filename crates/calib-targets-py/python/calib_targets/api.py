@@ -176,7 +176,7 @@ def detect_marker_board_with_corners(
     """Detect a marker board from a pre-detected corner cloud.
 
     ``corners`` is a list of ``ChessCorner``-shaped dicts — see
-    :func:`detect_charuco_with_corners`. ``params.chess`` is not read.
+    :func:`detect_charuco_with_corners`. ``params.chess`` is only validated.
     """
     if params is not None:
         _check_type("params", params, MarkerBoardParams)
@@ -227,7 +227,7 @@ def diagnose_charuco_with_corners(
 ) -> dict[str, Any]:
     """:func:`diagnose_charuco` on a pre-detected corner cloud.
 
-    ``params.chess`` is not read. See :func:`detect_charuco_with_corners` for
+    Of ``params.chess`` only the refiner is used. See :func:`detect_charuco_with_corners` for
     the ``corners`` shape.
     """
     _check_type("params", params, CharucoDetectorParams)
@@ -277,7 +277,7 @@ def diagnose_marker_board_with_corners(
 ) -> dict[str, Any]:
     """:func:`diagnose_marker_board` on a pre-detected corner cloud.
 
-    ``params.chess`` is not read. See :func:`detect_charuco_with_corners` for
+    ``params.chess`` is only validated. See :func:`detect_charuco_with_corners` for
     the ``corners`` shape.
     """
     if params is not None:
@@ -317,7 +317,7 @@ def detect_puzzleboard_with_corners(
     """Detect a PuzzleBoard from a pre-detected corner cloud.
 
     ``corners`` is a list of ``ChessCorner``-shaped dicts — see
-    :func:`detect_charuco_with_corners`. ``params.chess`` is not read.
+    :func:`detect_charuco_with_corners`. ``params.chess`` is only validated.
     """
     _check_type("params", params, PuzzleBoardParams)
 
@@ -365,7 +365,7 @@ def diagnose_puzzleboard_with_corners(
 ) -> dict[str, Any]:
     """:func:`diagnose_puzzleboard` on a pre-detected corner cloud.
 
-    ``params.chess`` is not read. See :func:`detect_charuco_with_corners` for
+    ``params.chess`` is only validated. See :func:`detect_charuco_with_corners` for
     the ``corners`` shape.
     """
     _check_type("params", params, PuzzleBoardParams)
@@ -484,7 +484,7 @@ def detect_puzzlepole_with_corners(
     """Detect a PuzzlePole from a pre-detected corner cloud.
 
     ``corners`` is a list of ``ChessCorner``-shaped dicts — see
-    :func:`detect_charuco_with_corners`. ``params.chess`` is not read.
+    :func:`detect_charuco_with_corners`. ``params.chess`` is only validated.
     """
     _check_type("params", params, PuzzlePoleParams)
 
@@ -530,7 +530,7 @@ def diagnose_puzzlepole_with_corners(
     """``diagnose_puzzlepole`` from a pre-detected corner cloud.
 
     ``corners`` is a list of ``ChessCorner``-shaped dicts — see
-    :func:`detect_puzzlepole_with_corners`. ``params.chess`` is not read.
+    :func:`detect_puzzlepole_with_corners`. ``params.chess`` is only validated.
     """
     _check_type("params", params, PuzzlePoleParams)
 

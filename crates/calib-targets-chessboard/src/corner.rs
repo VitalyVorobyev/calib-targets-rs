@@ -9,7 +9,7 @@
 //! through it, so there is exactly one place where ChESS output becomes a
 //! corner cloud.
 
-use calib_targets_core::{AxisEstimate, DetectorConfig, GrayImageView};
+use calib_targets_core::{AxisEstimate, ChessError, DetectorConfig, GrayImageView};
 use chess_corners::Detector as ChessDetector;
 use nalgebra::Point2;
 use serde::{Deserialize, Serialize};
@@ -21,22 +21,20 @@ use serde::{Deserialize, Serialize};
 /// beyond what `cfg` itself requests. Corner positions are returned in the input
 /// image frame.
 ///
-/// Returns an empty vector rather than an error in both failure modes: when
-/// `cfg` is one `chess_corners::Detector::new` rejects, and when the corner
-/// pass itself fails (e.g. a buffer whose length disagrees with
-/// `width * height`). "No corners" is the correct downstream input in either
-/// case — every detector treats an empty cloud as "no board here" — so the
-/// front-end has no error channel of its own.
-pub fn detect_corners(image: &GrayImageView<'_>, cfg: &DetectorConfig) -> Vec<ChessCorner> {
-    let Ok(mut detector) = ChessDetector::new(*cfg) else {
-        return Vec::new();
-    };
-    detector
-        .detect_u8(image.data, image.width as u32, image.height as u32)
-        .unwrap_or_default()
-        .iter()
-        .map(adapt_chess_corner)
-        .collect()
+/// An image without corners gives an empty vector.
+///
+/// # Errors
+///
+/// When `cfg` is invalid ([`DetectorConfig::validate`]), the image buffer does
+/// not hold `width * height` bytes, or the search needs more memory than the
+/// platform can address.
+pub fn detect_corners(
+    image: &GrayImageView<'_>,
+    cfg: &DetectorConfig,
+) -> Result<Vec<ChessCorner>, ChessError> {
+    let corners =
+        ChessDetector::new(*cfg)?.detect_u8(image.data, image.width as u32, image.height as u32)?;
+    Ok(corners.iter().map(adapt_chess_corner).collect())
 }
 
 /// Adapt one upstream [`chess_corners::CornerDescriptor`] into a
@@ -258,5 +256,21 @@ mod tests {
     fn cluster_label_slot_invariants() {
         assert_eq!(ClusterLabel::Canonical.as_u8(), 0);
         assert_eq!(ClusterLabel::Swapped.as_u8(), 1);
+    }
+
+    #[test]
+    fn an_invalid_config_or_buffer_is_an_error() {
+        let config = calib_targets_core::default_chess_config();
+        let image = |data| GrayImageView {
+            width: 32,
+            height: 32,
+            data,
+        };
+        let pixels = [0u8; 32 * 32];
+        assert_eq!(detect_corners(&image(&pixels), &config).unwrap().len(), 0);
+        let err = detect_corners(&image(&pixels), &config.with_threshold(-1.0)).unwrap_err();
+        assert!(matches!(err, ChessError::InvalidThreshold(_)), "{err}");
+        let err = detect_corners(&image(&pixels[1..]), &config).unwrap_err();
+        assert!(matches!(err, ChessError::DimensionMismatch { .. }), "{err}");
     }
 }

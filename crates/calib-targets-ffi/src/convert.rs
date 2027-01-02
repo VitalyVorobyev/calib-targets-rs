@@ -474,6 +474,12 @@ pub(crate) fn convert_marker_board_params(
 
 // ─── PuzzleBoard params ─────────────────────────────────────────────────────
 
+/// The image was checked before, so this is a config error or an image too
+/// large to search.
+pub(crate) fn map_corner_error(err: calib_targets::core::ChessError) -> FfiError {
+    FfiError::config_error(format!("corner detection failed: {err}"))
+}
+
 pub(crate) fn map_charuco_create_error(err: calib_targets::charuco::CharucoBoardError) -> FfiError {
     FfiError::config_error(format!("failed to construct ChArUco detector: {err}"))
 }

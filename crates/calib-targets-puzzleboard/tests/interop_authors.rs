@@ -389,7 +389,7 @@ fn diag_example0_edge_bits() {
     // run the detector directly rather than through `detect_puzzleboard_best`.
     // Take the first sweep config that decodes.
     let view = gray_view(&img);
-    let corners = detect_corners(&view, &default_chess_config());
+    let corners = detect_corners(&view, &default_chess_config()).unwrap();
     let decoded = sweep.into_iter().find_map(|params| {
         let detector = PuzzleBoardDetector::new(params).ok()?;
         let (result, diag) = detector.diagnose_with_corners(&view, &corners);

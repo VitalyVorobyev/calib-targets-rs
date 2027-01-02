@@ -1,4 +1,5 @@
 use crate::board::PuzzleBoardSpecError;
+use calib_targets_core::ChessError;
 
 /// Errors returned by the PuzzleBoard detector.
 #[non_exhaustive]
@@ -7,6 +8,11 @@ pub enum PuzzleBoardDetectError {
     /// The board spec supplied to the detector was invalid.
     #[error(transparent)]
     BoardSpec(#[from] PuzzleBoardSpecError),
+    /// The corner pass could not run: the image buffer does not match its
+    /// dimensions, or the search needs more memory than the platform can
+    /// address.
+    #[error("corner detection failed: {0}")]
+    Corners(#[from] ChessError),
     /// No chessboard grid could be recovered from the input corners.
     #[error("chessboard not detected")]
     ChessboardNotDetected,
@@ -68,10 +74,10 @@ pub enum PuzzleBoardDetectError {
 
 impl PuzzleBoardDetectError {
     /// Whether this is a miss — no PuzzleBoard fragment in the image decodes to
-    /// a unique position — rather than a misuse (an invalid board spec).
+    /// a unique position — rather than a misuse (an invalid board spec or image).
     pub fn is_not_found(&self) -> bool {
         match self {
-            Self::BoardSpec(_) => false,
+            Self::BoardSpec(_) | Self::Corners(_) => false,
             Self::ChessboardNotDetected
             | Self::NotEnoughEdges { .. }
             | Self::WindowTooThin { .. }

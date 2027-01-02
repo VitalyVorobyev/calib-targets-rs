@@ -95,9 +95,9 @@ pub use pipeline::{
 pub use rectified_view::{rectify_from_chessboard_result, RectifiedBoardView, RectifyError};
 
 // Re-export the foreign types [`detect_corners`] needs — the ChESS front-end
-// config, its named default and the image view — plus the quality summary every
+// config, its named default, its error and the image view — plus the quality summary every
 // detection carries, so running the corner pass through this crate does not
 // require naming `calib-targets-core` as well.
 pub use calib_targets_core::{
-    default_chess_config, DetectionQuality, DetectorConfig, GrayImageView,
+    default_chess_config, ChessError, DetectionQuality, DetectorConfig, GrayImageView,
 };

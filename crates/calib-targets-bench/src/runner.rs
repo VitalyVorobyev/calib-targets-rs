@@ -117,7 +117,8 @@ pub fn run_snap(
     let upscaled = upscale_snap(snap, entry.upscale);
 
     let started = Instant::now();
-    let corners = detect_corners(&gray_view(&upscaled), chess_cfg);
+    let corners =
+        detect_corners(&gray_view(&upscaled), chess_cfg).map_err(std::io::Error::other)?;
     // The stable `ChessboardDetection` carries `cell_size`, so the pipeline
     // baseline reads it straight off the hot `detect()` path.
     let (baseline_image, quality) = match engine {

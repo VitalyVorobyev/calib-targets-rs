@@ -623,3 +623,29 @@ def test_a_misuse_raises_value_error() -> None:
     params.board.border_bits = 0  # a marker needs a black ring; the spec is rejected
     with pytest.raises(ValueError):
         ct.detect_charuco(blank, params=params)
+
+
+def test_an_invalid_corner_config_raises_value_error() -> None:
+    blank = np.full((240, 320), 128, dtype=np.uint8)
+    chess = ct.ChessConfig(threshold=-1.0)
+    charuco = _charuco_params_small2()
+    marker = _marker_board_params()
+    puzzleboard = _puzzleboard_params()
+    pole = ct.PuzzlePoleParams.for_pole(_puzzlepole_spec())
+    for params in (charuco, marker, puzzleboard, pole):
+        params.chess = chess
+    for detect in (
+        lambda: ct.detect_chessboard(blank, chess_cfg=chess),
+        lambda: ct.detect_chessboard_all(blank, chess_cfg=chess),
+        lambda: ct.trace_chessboard_topological(blank, chess_cfg=chess),
+        lambda: ct.detect_charuco(blank, params=charuco),
+        lambda: ct.diagnose_charuco(blank, params=charuco),
+        lambda: ct.detect_marker_board(blank, params=marker),
+        lambda: ct.diagnose_marker_board(blank, params=marker),
+        lambda: ct.detect_puzzleboard(blank, params=puzzleboard),
+        lambda: ct.diagnose_puzzleboard(blank, params=puzzleboard),
+        lambda: ct.detect_puzzlepole(blank, params=pole),
+        lambda: ct.diagnose_puzzlepole(blank, params=pole),
+    ):
+        with pytest.raises(ValueError, match="threshold"):
+            detect()

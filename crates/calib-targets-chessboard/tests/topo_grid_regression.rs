@@ -163,7 +163,7 @@ fn topo_grid_manifest_gates_hold() {
         let path = root.join(&case.path);
         let img = load_image(&path);
         let default_cfg = default_chess_config();
-        let default_corners = detect_corners(&gray_view(&img), &default_cfg);
+        let default_corners = detect_corners(&gray_view(&img), &default_cfg).unwrap();
 
         if let Some(gate) = &case.topological {
             let detection = ChessboardDetector::new(topological_params())

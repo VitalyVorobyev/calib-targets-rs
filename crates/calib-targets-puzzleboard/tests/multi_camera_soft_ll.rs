@@ -49,7 +49,7 @@ fn run_six_views(mode: PuzzleBoardScoringMode) -> SixViewResult {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let all_corners = detect_corners(&gray_view(&gray), &default_chess_config());
+    let all_corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     let view = GrayImageView {
         width: gray.width() as usize,

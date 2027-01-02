@@ -79,7 +79,7 @@ detectors on the same image, rather than paying for it once per detector.
 # ))?;
 # let puzzle_detector =
 #     PuzzleBoardDetector::new(PuzzleBoardParams::for_board(PuzzleBoardSpec::new(10, 10, 12.0)?))?;
-let corners = charuco_detector.detect_corners(&view);
+let corners = charuco_detector.detect_corners(&view)?;
 let a = charuco_detector.detect_with_corners(&view, &corners)?;
 let b = puzzle_detector.detect_with_corners(&view, &corners)?;
 # let _ = (a, b);

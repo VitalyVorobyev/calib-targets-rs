@@ -38,6 +38,7 @@ fn test_pole() -> PuzzlePoleSpec {
 
 fn detect_corners(img: &image::GrayImage) -> Vec<(f32, f32)> {
     calib_targets::detect::detect_corners(&gray_view(img), &default_chess_config())
+        .unwrap()
         .iter()
         .map(|c| (c.position.x, c.position.y))
         .collect()
@@ -271,7 +272,8 @@ fn the_grid_builder_survives_a_cylinder() {
             let (detected, _) = recall(&expected, &found, 2.0);
 
             let corners =
-                calib_targets::detect::detect_corners(&gray_view(&img), &default_chess_config());
+                calib_targets::detect::detect_corners(&gray_view(&img), &default_chess_config())
+                    .unwrap();
 
             let mut params = ChessboardParams::default();
             params.min_corner_strength = 33.0;

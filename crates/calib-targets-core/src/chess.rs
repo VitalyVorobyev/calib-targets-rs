@@ -9,7 +9,7 @@
 use serde::{de::Error, Deserialize, Deserializer};
 
 pub use chess_corners::{
-    DetectorConfig, ImageRefiner, OnReject, OrientationMethod, SaddlePoint, SearchScale,
+    ChessError, DetectorConfig, ImageRefiner, OnReject, OrientationMethod, SaddlePoint, SearchScale,
 };
 
 /// The corner settings that every detector of this workspace uses by default:

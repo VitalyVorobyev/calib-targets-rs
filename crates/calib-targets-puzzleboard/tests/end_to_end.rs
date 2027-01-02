@@ -35,7 +35,7 @@ fn render_detect_roundtrip_on_small_puzzleboard() {
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
     // 2) Detect ChESS corners.
-    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
     assert!(
         corners.len() >= 60,
         "expected at least 60 ChESS corners, got {}",
@@ -130,7 +130,7 @@ fn fixed_board_agrees_with_full_on_whole_view() {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     let board_spec = PuzzleBoardSpec::with_origin(
         spec.rows,
@@ -196,7 +196,7 @@ fn fixed_board_agrees_across_disjoint_partial_views() {
     let bundle = calib_targets_print::render_target_bundle(&doc).expect("render");
     let gray = render_png_to_gray_image(&bundle.png_bytes);
 
-    let all_corners = detect_corners(&gray_view(&gray), &default_chess_config());
+    let all_corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     let view = GrayImageView {
         width: gray.width() as usize,
@@ -365,7 +365,7 @@ fn run_image_rotation_test(upscale: u32, rotation_deg: u32) {
     let detector = PuzzleBoardDetector::new(params).expect("detector");
 
     // Detect on the original image.
-    let corners_orig = detect_corners(&gray_view(&gray_orig), &default_chess_config());
+    let corners_orig = detect_corners(&gray_view(&gray_orig), &default_chess_config()).unwrap();
     let view_orig = GrayImageView {
         width: gray_orig.width() as usize,
         height: gray_orig.height() as usize,
@@ -376,7 +376,7 @@ fn run_image_rotation_test(upscale: u32, rotation_deg: u32) {
         .expect("orig decode");
 
     // Detect on the 90° CW rotated image.
-    let corners_rot = detect_corners(&gray_view(&gray_rot), &default_chess_config());
+    let corners_rot = detect_corners(&gray_view(&gray_rot), &default_chess_config()).unwrap();
     let view_rot = GrayImageView {
         width: gray_rot.width() as usize,
         height: gray_rot.height() as usize,

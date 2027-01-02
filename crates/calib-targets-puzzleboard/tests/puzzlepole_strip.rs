@@ -44,7 +44,7 @@ fn decode_strip_flat(period: PuzzlePolePeriod) -> Vec<(i32, i32)> {
         .expect("decode PNG")
         .to_luma8();
 
-    let corners = detect_corners(&gray_view(&gray), &default_chess_config());
+    let corners = detect_corners(&gray_view(&gray), &default_chess_config()).unwrap();
 
     // The strip *is* a master sub-rectangle, so the planar detector needs no
     // knowledge of poles to read it. That is the point of this test.

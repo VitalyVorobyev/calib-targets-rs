@@ -268,7 +268,8 @@ fn measure_once(
     totals.clear();
     let full_start = Instant::now();
     let corner_start = Instant::now();
-    let corners = detect_corners(&gray_view(img), chess_cfg);
+    let corners =
+        detect_corners(&gray_view(img), chess_cfg).expect("the built-in corner config is valid");
     let corner_wall_ms = corner_start.elapsed().as_secs_f64() * 1000.0;
 
     let grid_start = Instant::now();

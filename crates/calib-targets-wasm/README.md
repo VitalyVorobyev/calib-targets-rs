@@ -5,10 +5,12 @@ chessboard, ChArUco, PuzzleBoard, and marker-board detection directly in
 the browser from a canvas, an `ImageBitmap`, or any `Uint8Array` of
 grayscale pixels.
 
-- Tiny: ~436 KB raw, ~195 KB gzipped.
+- One ~1.9 MB module, ~735 KB gzipped.
 - No threads, no `image` codec. Zero runtime dependencies.
 - Same detectors as the Rust facade — no algorithmic differences.
-- Works in every modern browser supporting `wasm-bindgen`.
+- Chrome 91, Firefox 89, Safari 16.4, Node 16.4 or newer, because it uses
+  WebAssembly SIMD. In an older browser `init()` rejects with a
+  `WebAssembly.CompileError`.
 
 [calib-targets]: https://github.com/VitalyVorobyev/calib-targets-rs
 
@@ -229,12 +231,13 @@ neighbours that is comparable from frame to frame:
 ## Functions
 
 Every `detect_*` function returns `null` when the image holds no board it can
-identify, and throws only on a misuse — a malformed image, an invalid board
-spec or invalid parameters.
+identify, and throws an `Error` only on a misuse — a malformed image, an invalid
+board spec or invalid parameters. `diagnose_*` does the same with its `result`.
 
 | Function | Returns |
 |---|---|
 | `detect_corners(w, h, px, cfg)` | `Corner[]` |
+| `detect_chessboard_all(w, h, px, cfg, params)` | `ChessboardDetection[]` |
 | `detect_chessboard(w, h, px, cfg, params)` | `ChessboardDetection \| null` |
 | `detect_chessboard_best(w, h, px, cfg, configs)` | `ChessboardDetection \| null` |
 | `detect_charuco(w, h, px, cfg, params)` | `CharucoDetection \| null` |
@@ -347,6 +350,14 @@ results — see `typescript-extras.d.ts`.
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack
 scripts/build-wasm.sh            # outputs to demo/pkg/
+```
+
+To support a browser without WebAssembly SIMD, switch it off. The results are the
+same, but a detection takes about 1.4 times (ChArUco) to 2.9 times (chessboard) as
+long, measured in Node on an Apple M4 Pro:
+
+```bash
+RUSTFLAGS="-C target-feature=-simd128" scripts/build-wasm.sh
 ```
 
 ## Demo

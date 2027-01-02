@@ -25,7 +25,7 @@ pub struct PuzzleBoardParams {
     /// [`PuzzleBoardDetector::detect_corners`](crate::PuzzleBoardDetector::detect_corners),
     /// and the facade's `detect_puzzleboard` / `detect_puzzleboard_best`. The
     /// `*_with_corners` entry points consume an already-detected
-    /// `&[ChessCorner]` and never read this field.
+    /// `&[ChessCorner]` and only check that this field is valid.
     #[serde(
         default = "default_chess_config",
         deserialize_with = "ChessConfigInput::deserialize_config"

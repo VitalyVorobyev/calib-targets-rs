@@ -37,7 +37,7 @@ use crate::detector::{PuzzleBoardDecodeInfo, PuzzleBoardScoringMode};
 #[cfg(feature = "diagnostics")]
 use crate::diagnostics::PuzzleBoardDiagnostics;
 use calib_targets_chessboard::{ChessCorner, ChessboardCorner, ChessboardDetector};
-use calib_targets_core::{Coord, GrayImageView, LabeledCorner};
+use calib_targets_core::{ChessError, Coord, GrayImageView, LabeledCorner};
 
 /// Detects PuzzlePole targets.
 pub struct PuzzlePoleDetector {
@@ -57,6 +57,7 @@ impl PuzzlePoleDetector {
             params.pole.cell_size_mm,
         )?;
         let chessboard = ChessboardDetector::new(params.chessboard.clone())?;
+        params.chess.validate()?;
         let window = &params.decode;
         if window.min_circumference_span < MIN_CIRCUMFERENCE_SPAN
             || window.min_axial_span < MIN_AXIAL_SPAN
@@ -83,8 +84,10 @@ impl PuzzlePoleDetector {
     }
 
     /// Detect ChESS corners on an image with this detector's front-end config.
-    #[must_use]
-    pub fn detect_corners(&self, image: &GrayImageView<'_>) -> Vec<ChessCorner> {
+    pub fn detect_corners(
+        &self,
+        image: &GrayImageView<'_>,
+    ) -> Result<Vec<ChessCorner>, ChessError> {
         calib_targets_chessboard::detect_corners(image, &self.params.chess)
     }
 
@@ -95,7 +98,7 @@ impl PuzzlePoleDetector {
         &self,
         image: &GrayImageView<'_>,
     ) -> Result<PuzzlePoleDetection, PuzzlePoleDetectError> {
-        self.detect_with_corners(image, &self.detect_corners(image))
+        self.detect_with_corners(image, &self.detect_corners(image)?)
     }
 
     /// Detect a pole from an already-computed corner cloud.
@@ -122,7 +125,10 @@ impl PuzzlePoleDetector {
         Result<PuzzlePoleDetection, PuzzlePoleDetectError>,
         PuzzleBoardDiagnostics,
     ) {
-        self.diagnose_with_corners(image, &self.detect_corners(image))
+        match self.detect_corners(image) {
+            Ok(corners) => self.diagnose_with_corners(image, &corners),
+            Err(err) => (Err(err.into()), PuzzleBoardDiagnostics::default()),
+        }
     }
 
     /// Detect a pole from a pre-detected corner cloud and return per-call
