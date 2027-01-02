@@ -85,7 +85,7 @@ Whatever the scale, positions are pixels of the input image. A refiner of your
 own drops the corners it rejects, which leaves holes in the grid; to keep them
 like the default does, build it with
 `SaddlePoint::new(radius).with_on_reject(OnReject::KeepCenterOfMass)`. The
-[chess-corners book](https://vitalyvorobyev.github.io/chess-corners-rs/book/part-02-using-the-detector.html)
+[chess-corners book](https://vitalyvorobyev.github.io/chess-corners-rs/book/using-the-detector.html)
 explains each field.
 
 ## How accurate the corners are

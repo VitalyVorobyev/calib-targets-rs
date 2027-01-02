@@ -28,6 +28,14 @@ ABI moves to 7.0.0.
   `"refiner": null` for none.
 - **Breaking: a refiner of your own drops the corners it rejects** unless it has
   `on_reject` `keep_center_of_mass`, as the default one does.
+- **Breaking: an invalid corner config is an error.** It looked like an image without
+  corners. In Rust `detect_corners` and `detect_chessboard_all` return a `Result`, and
+  the board detectors refuse such a `params.chess` when they are constructed; Python
+  raises a `ValueError` and JavaScript throws.
+- **Breaking: the npm package uses WebAssembly SIMD** and needs Chrome 91, Firefox 89,
+  Safari 16.4, Node 16.4 or newer. In Node on an Apple M4 Pro a
+  detection is 1.4 times (ChArUco) to 2.9 times (chessboard) as fast, with identical
+  results.
 - **ChArUco: a corner that is searched again near its markers needs two neighbouring
   pixels with a positive response**, as every other corner does; it was one. In rare
   images a detection gains or loses a corner; labels do not change.
